@@ -7,16 +7,12 @@
     <string name="back_to_virtual_space">Voltar ao espaço virtual</string>
     <string name="file_picker_unavailable">Seletor de arquivos indisponível.</string>
 
-    <string name="vs_title">Espaço virtual</string>
-    <string name="vs_intro">Apps adicionados aqui rodam juntos dentro do Virtual Lab. É assim que o GameGuardian consegue ver o jogo sem root.</string>
     <string name="retry">Tentar novamente</string>
     <string name="add_app">Adicionar app</string>
     <string name="add_app_desc">Adicionar um app instalado ao espaço virtual</string>
     <string name="apk_file">Arquivo APK</string>
     <string name="apk_file_desc">Adicionar um arquivo APK ao espaço virtual</string>
     <string name="vs_list_title">No espaço virtual</string>
-    <string name="before_use_title">Antes de usar</string>
-    <string name="before_use_text">Jogos que detectam espaço virtual ou o GameGuardian podem se recusar a abrir. O Virtual Lab não esconde root nem contorna anti-cheat. Teste cada jogo.</string>
     <string name="tools">Ferramentas</string>
     <string name="lab_and_diagnostics">Laboratório e diagnóstico</string>
 

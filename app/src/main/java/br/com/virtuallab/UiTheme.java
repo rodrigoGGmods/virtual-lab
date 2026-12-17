@@ -18,17 +18,17 @@ import android.widget.TextView;
 
 /** Shared visual tokens and controls. All new UI must follow DESIGN.md. */
 final class UiTheme {
-    static final int BACKGROUND = Color.rgb(11, 18, 32);
-    static final int SURFACE = Color.rgb(20, 34, 55);
-    static final int SURFACE_RAISED = Color.rgb(28, 46, 70);
-    static final int TEXT = Color.rgb(240, 245, 252);
-    static final int MUTED = Color.rgb(174, 190, 211);
-    static final int ACCENT = Color.rgb(102, 211, 245);
-    static final int ACCENT_INK = Color.rgb(7, 36, 48);
-    static final int LINE = Color.rgb(47, 65, 88);
+    static final int BACKGROUND = Color.rgb(11, 11, 12);
+    static final int SURFACE = Color.rgb(28, 25, 26);
+    static final int SURFACE_RAISED = Color.rgb(42, 37, 39);
+    static final int TEXT = Color.rgb(246, 241, 241);
+    static final int MUTED = Color.rgb(188, 178, 179);
+    static final int ACCENT = Color.rgb(255, 77, 79);
+    static final int ACCENT_INK = Color.rgb(20, 5, 6);
+    static final int LINE = Color.rgb(67, 58, 61);
     static final int SUCCESS = Color.rgb(156, 230, 195);
     static final int WARNING = Color.rgb(239, 207, 148);
-    static final int DANGER = Color.rgb(255, 177, 182);
+    static final int DANGER = Color.rgb(255, 177, 193);
     static final int PRIMARY = 1, SECONDARY = 2, QUIET_DANGER = 3, TAB = 4, QUIET = 5;
 
     private UiTheme() { }
@@ -62,7 +62,7 @@ final class UiTheme {
         backgrounds.addState(new int[]{-android.R.attr.state_enabled}, shape(context, SURFACE_RAISED, 13, false));
         if (kind == TAB) backgrounds.addState(new int[]{android.R.attr.state_selected}, shape(context, SURFACE_RAISED, 11, false));
         backgrounds.addState(new int[]{}, shape(context, kind == TAB ? Color.TRANSPARENT : normal, kind == TAB ? 11 : 13, kind == SECONDARY));
-        view.setBackground(new RippleDrawable(ColorStateList.valueOf(0x2266D3F5), backgrounds, shape(context, Color.WHITE, 13, false)));
+        view.setBackground(new RippleDrawable(ColorStateList.valueOf(0x1FFFFFFF), backgrounds, shape(context, Color.WHITE, 13, false)));
         if (kind == TAB) {
             view.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_selected},{}},new int[]{ACCENT,MUTED}));
         } else {
@@ -94,7 +94,8 @@ final class UiTheme {
         if (message != null) text(message, 16, MUTED, false);
         for (int which : new int[]{AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL}) {
             Button button = dialog.getButton(which);
-            if (button != null) { button.setTextColor(ACCENT); button.setAllCaps(false); button.setMinHeight(dp(dialog.getContext(),48)); }
+            // Red brand accent only on the positive action; danger stays pink text (DESIGN.md, red and black identity).
+            if (button != null) { button.setTextColor(which == AlertDialog.BUTTON_POSITIVE ? ACCENT : TEXT); button.setAllCaps(false); button.setMinHeight(dp(dialog.getContext(),48)); }
         }
     }
 }

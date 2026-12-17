@@ -35,7 +35,7 @@ final class LaboratoryPanel extends LinearLayout {
         });
         run.setOnClickListener(view -> {
             attempted = true;
-            status.setText("Abrindo teste…"); status.setTextColor(UiTheme.ACCENT);
+            status.setText("Abrindo teste…"); status.setTextColor(UiTheme.MUTED);
             description.setText("O resultado será atualizado quando você voltar ao Virtual Lab.");
             try { LaboratoryRunner.launch(activity); }
             catch (RuntimeException error) {
@@ -47,7 +47,7 @@ final class LaboratoryPanel extends LinearLayout {
     void onResume() {
         LaboratoryRunner.Result result = LaboratoryRunner.lastResult(activity);
         if (result != null && result.running) {
-            status.setText("Teste em andamento"); status.setTextColor(UiTheme.ACCENT);
+            status.setText("Teste em andamento"); status.setTextColor(UiTheme.MUTED);
             description.setText(result.summary); report.setText(result.details);
             details.setVisibility(VISIBLE);
             exported = "LABORATÓRIO\nTeste em andamento\n" + result.summary + "\n" + result.details;

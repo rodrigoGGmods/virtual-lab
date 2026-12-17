@@ -6,16 +6,12 @@
     <string name="tab_diagnostics">Diagnóstico</string>
     <string name="back_to_virtual_space">Volver al espacio virtual</string>
     <string name="file_picker_unavailable">El selector de archivos no está disponible.</string>
-    <string name="vs_title">Espacio virtual</string>
-    <string name="vs_intro">Las apps que agregas aquí se ejecutan juntas dentro de Virtual Lab. Así GameGuardian puede ver el juego sin root.</string>
     <string name="retry">Intentar de nuevo</string>
     <string name="add_app">Agregar app</string>
     <string name="add_app_desc">Agregar una app instalada al espacio virtual</string>
     <string name="apk_file">Archivo APK</string>
     <string name="apk_file_desc">Agregar un archivo APK al espacio virtual</string>
     <string name="vs_list_title">En el espacio virtual</string>
-    <string name="before_use_title">Antes de usar</string>
-    <string name="before_use_text">Los juegos que detectan un espacio virtual o GameGuardian pueden negarse a abrir. Virtual Lab no oculta root ni evade anti-cheat. Prueba cada juego.</string>
     <string name="tools">Herramientas</string>
     <string name="lab_and_diagnostics">Laboratorio y diagnóstico</string>
     <string name="license_notice">Usa la verificación de licencias de Google Play y se cierra en el espacio virtual.</string>

@@ -6,16 +6,12 @@
     <string name="tab_diagnostics">Diagnostics</string>
     <string name="back_to_virtual_space">Back to the virtual space</string>
     <string name="file_picker_unavailable">File picker unavailable.</string>
-    <string name="vs_title">Virtual space</string>
-    <string name="vs_intro">Apps added here run together inside Virtual Lab. That\'s how GameGuardian can see the game without root.</string>
     <string name="retry">Try again</string>
     <string name="add_app">Add app</string>
     <string name="add_app_desc">Add an installed app to the virtual space</string>
     <string name="apk_file">APK file</string>
     <string name="apk_file_desc">Add an APK file to the virtual space</string>
     <string name="vs_list_title">In the virtual space</string>
-    <string name="before_use_title">Before you start</string>
-    <string name="before_use_text">Games that detect a virtual space or GameGuardian may refuse to open. Virtual Lab doesn\'t hide root or bypass anti-cheat. Test each game.</string>
     <string name="tools">Tools</string>
     <string name="lab_and_diagnostics">Laboratory and diagnostics</string>
     <string name="license_notice">Uses Google Play license verification and closes in the virtual space.</string>

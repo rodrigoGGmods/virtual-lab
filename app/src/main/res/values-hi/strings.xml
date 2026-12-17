@@ -6,16 +6,12 @@
     <string name="tab_diagnostics">डायग्नोस्टिक्स</string>
     <string name="back_to_virtual_space">वर्चुअल स्पेस पर वापस जाएँ</string>
     <string name="file_picker_unavailable">फ़ाइल चुनने वाला उपलब्ध नहीं है।</string>
-    <string name="vs_title">वर्चुअल स्पेस</string>
-    <string name="vs_intro">यहाँ जोड़े गए ऐप Virtual Lab के अंदर एक साथ चलते हैं। इसी तरह GameGuardian बिना रूट के गेम को देख पाता है।</string>
     <string name="retry">फिर से कोशिश करें</string>
     <string name="add_app">ऐप जोड़ें</string>
     <string name="add_app_desc">इंस्टॉल किया हुआ ऐप वर्चुअल स्पेस में जोड़ें</string>
     <string name="apk_file">APK फ़ाइल</string>
     <string name="apk_file_desc">APK फ़ाइल वर्चुअल स्पेस में जोड़ें</string>
     <string name="vs_list_title">वर्चुअल स्पेस में</string>
-    <string name="before_use_title">इस्तेमाल से पहले</string>
-    <string name="before_use_text">जो गेम वर्चुअल स्पेस या GameGuardian को पहचान लेते हैं, वे खुलने से मना कर सकते हैं। Virtual Lab रूट नहीं छिपाता और anti-cheat को बायपास नहीं करता। हर गेम को टेस्ट करें।</string>
     <string name="tools">टूल</string>
     <string name="lab_and_diagnostics">लैब और डायग्नोस्टिक्स</string>
     <string name="license_notice">Google Play लाइसेंस जाँच का इस्तेमाल करता है और वर्चुअल स्पेस में बंद हो जाता है।</string>

@@ -49,9 +49,7 @@ final class VirtualSpacePanel extends LinearLayout {
         super(activity);
         this.activity = activity; this.pickApk = pickApk; this.openTools = openTools;
         setOrientation(VERTICAL);
-        label(this, G(R.string.vs_title), 28, UiTheme.TEXT, true).setPadding(0, dp(6), 0, dp(8));
-        label(this, G(R.string.vs_intro),
-            16, UiTheme.MUTED, false).setPadding(0, 0, 0, dp(14));
+        setPadding(0, dp(12), 0, 0);
 
         LinearLayout statusRow = new LinearLayout(activity); statusRow.setGravity(Gravity.CENTER_VERTICAL);
         progress = new ProgressBar(activity);
@@ -88,10 +86,6 @@ final class VirtualSpacePanel extends LinearLayout {
         count = label(this, "", 14, UiTheme.MUTED, false); count.setPadding(0, 0, 0, dp(12));
         list = new LinearLayout(activity); list.setOrientation(VERTICAL); addView(list);
 
-        LinearLayout notice = card(this);
-        label(notice, G(R.string.before_use_title), 20, UiTheme.TEXT, true).setPadding(0, 0, 0, dp(8));
-        label(notice, G(R.string.before_use_text),
-            14, UiTheme.MUTED, false);
 
         label(this, G(R.string.tools), 13, UiTheme.MUTED, false).setPadding(0, dp(18), 0, dp(6));
         Button tools = new Button(activity); tools.setText(R.string.lab_and_diagnostics); UiTheme.button(tools, UiTheme.SECONDARY);
@@ -141,7 +135,7 @@ final class VirtualSpacePanel extends LinearLayout {
 
     private void showUpdate(String newer, String installed, String link, android.content.SharedPreferences prefs) {
         updateCard.removeAllViews();
-        label(updateCard, G(R.string.update_label), 13, UiTheme.ACCENT, false);
+        label(updateCard, G(R.string.update_label), 13, UiTheme.MUTED, false);
         label(updateCard, G(R.string.update_title), 16, UiTheme.TEXT, true).setPadding(0, dp(2), 0, 0);
         label(updateCard, G(R.string.update_text, newer, installed), 14, UiTheme.MUTED, false).setPadding(0, dp(6), 0, 0);
         boolean stack = getResources().getConfiguration().fontScale > 1.25f;

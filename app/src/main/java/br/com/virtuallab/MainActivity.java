@@ -46,6 +46,11 @@ public final class MainActivity extends Activity {
         LinearLayout brand = new LinearLayout(this);
         brand.setGravity(Gravity.CENTER_VERTICAL);
         brand.setPadding(dp(20), dp(16), dp(20), dp(4));
+        android.widget.ImageView logo = new android.widget.ImageView(this);
+        logo.setImageResource(R.drawable.logo_mark); logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams logoLayout = new LinearLayout.LayoutParams(dp(28), dp(28)); logoLayout.rightMargin = dp(10);
+        brand.addView(logo, logoLayout);
         TextView brandName = new TextView(this); brandName.setText("Virtual Lab");
         UiTheme.text(brandName, 20, UiTheme.TEXT, true);
         brand.addView(brandName, new LinearLayout.LayoutParams(0, -2, 1));

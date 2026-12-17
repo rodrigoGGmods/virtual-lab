@@ -42,3 +42,8 @@
   - Laboratório e Diagnóstico continuam só em pt.
   - APKs não vão para o git: ficam nas Releases. A chave de teste continua fora do repositório.
   - CatalogChecks: PASSED 25 checks.
+- Versão 0.17.0 (17/12/2026): identidade vermelho e preto e logo própria, conforme DESIGN.md ("Identidade vermelho e preto, logo e tela inicial enxuta").
+  - A logo é um V vermelho dentro de uma moldura aberta. Arquivos: ícone adaptativo em `res/mipmap-anydpi-v26`, `drawable/ic_launcher_*`, `drawable/logo_mark` e `documentacao/logo.svg`.
+  - Saíram da tela inicial o título "Espaço virtual", a frase de introdução e o cartão "Antes de usar".
+  - Diálogos: a ação positiva fica em vermelho e Cancelar em branco. Remover continua em rosa (DANGER).
+  - CatalogChecks: PASSED 25 checks.

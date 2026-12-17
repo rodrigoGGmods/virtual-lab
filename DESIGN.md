@@ -4,13 +4,15 @@ Responsável: agente `design`, por instrução explícita do usuário em 16/12/2
 
 ## Direção aprovada para 0.3.0
 
-Interface Android nativa, escura, com azul profundo e ciano nas ações importantes. Uma biblioteca de arquivos com aparência de produto, mantendo explícito que a execução virtual ainda não foi implementada. Não mostrar controles de sessão, botão de jogar ou estados de compatibilidade fictícios.
+Interface Android nativa, escura, com azul profundo e ciano nas ações importantes (paleta substituída em 17/12/2026 por vermelho e preto; ver “Identidade vermelho e preto, logo e tela inicial enxuta”). Uma biblioteca de arquivos com aparência de produto, mantendo explícito que a execução virtual ainda não foi implementada. Não mostrar controles de sessão, botão de jogar ou estados de compatibilidade fictícios.
 
 A estética usa superfícies arredondadas e contraste claro, sem excesso de contornos, emojis ou efeitos decorativos. O conteúdo tem prioridade: nome do aplicativo, versão, estado e ação disponível.
 
 ## Tokens de cor
 
 A única fonte de tokens é `UiTheme.java`; evitar cores avulsas nos componentes.
+
+> **Substituída em 17/12/2026.** Os valores abaixo são históricos (paleta azul/ciano). A paleta vigente está em “Identidade vermelho e preto, logo e tela inicial enxuta (17/12/2026)”.
 
 | Uso | Cor |
 |---|---|
@@ -36,7 +38,7 @@ Margem lateral 20dp; espaçamento base 4/8dp; cards com 16dp internos e raio 18�
 
 ## Navegação e hierarquia
 
-Cabeçalho compacto “Virtual Lab” com versão. Navegação segmentada Biblioteca/Diagnóstico permanece antes do conteúdo rolável. O item selecionado recebe preenchimento e texto ciano; não é desabilitado para representar seleção.
+Cabeçalho compacto “Virtual Lab” com versão. Navegação segmentada Biblioteca/Diagnóstico permanece antes do conteúdo rolável. O item selecionado recebe preenchimento e texto na cor ACCENT (hoje vermelho); não é desabilitado para representar seleção.
 
 Biblioteca tem uma ação principal “Adicionar APK”. Aviso de execução pendente aparece em painel discreto, sem dominar a tela. Cards exibem nome, pacote, versão, tamanho e estado. A ação “Detalhes” é secundária; “Remover” tem menor destaque e tom destrutivo. Remoção sempre exige confirmação e explica que o original não será apagado.
 
@@ -155,13 +157,13 @@ Decisão do usuário: o foco do app passa a ser o GameGuardian sem root dentro d
 ### Estrutura da tela principal (rolável, margem lateral 20dp)
 
 1. Cabeçalho compacto atual: “Virtual Lab” (20sp, TEXT, medium) + selo de versão. Sem navegação segmentada.
-2. Título “Espaço virtual” (28sp, TEXT) e frase (16sp, MUTED, 8dp abaixo): “Apps adicionados aqui rodam juntos dentro do Virtual Lab. É assim que o GameGuardian consegue ver o jogo sem root.”
+2. ~~Título “Espaço virtual” (28sp, TEXT) e frase (16sp, MUTED, 8dp abaixo): “Apps adicionados aqui rodam juntos dentro do Virtual Lab. É assim que o GameGuardian consegue ver o jogo sem root.”~~ **Removido em 17/12/2026** (tela inicial enxuta).
 3. Linha de estado do motor (14sp, perto das ações, `accessibilityLiveRegion` POLITE).
 4. Ações (16dp acima): linha com **Adicionar app** (PRIMARY, peso 1) e **Arquivo APK** (SECONDARY, peso 1, 8dp entre eles). “Arquivo APK” só aparece se o backend instalar de fato o APK no espaço; senão, omitir.
 5. Cartão de sobreposição (condicional, ver abaixo).
 6. Rótulo de seção “No espaço virtual” (20sp, TEXT, medium; título acessível) + contagem 14sp MUTED “1 app” / “N apps”, 18dp acima e 14dp abaixo.
 7. Lista de cartões ou estado vazio.
-8. Aviso de compatibilidade (cartão compacto).
+8. ~~Aviso de compatibilidade (cartão compacto).~~ **Removido em 17/12/2026.**
 9. Rodapé discreto: texto 13sp MUTED “Ferramentas” e botão SECONDARY **Laboratório e diagnóstico**, que abre as áreas Laboratório/Diagnóstico existentes com botão **Voltar ao espaço virtual**.
 
 ### Cartão de app
@@ -183,7 +185,7 @@ Título “Adicionar app”; descrição “Escolha um app instalado. No espaço
 
 ### Estados
 
-- Motor iniciando: ProgressBar indeterminado 24dp (tinta ACCENT) + “Preparando o espaço virtual…” (ACCENT); Abrir/Adicionar desabilitados.
+- Motor iniciando: ProgressBar indeterminado 24dp (tinta ACCENT) + “Preparando o espaço virtual…” (MUTED desde 17/12/2026; antes ACCENT); Abrir/Adicionar desabilitados.
 - Motor falhou: cartão SURFACE com “O espaço virtual não iniciou” (18sp TEXT) + mensagem do motor (14sp MUTED, selecionável, 6 linhas + “Ver detalhes”) + **Tentar novamente** (SECONDARY).
 - Adicionando: ProgressBar 24dp + “Adicionando {nome} ao espaço virtual…”; ações desabilitadas; sem percentual inventado; cancelar só se o motor suportar.
 - Adicionado: “{nome} foi adicionado ao espaço virtual.” (14sp SUCCESS), visível até a próxima ação.
@@ -196,7 +198,9 @@ Mostrar somente quando o GG está no espaço e `Settings.canDrawOverlays` é fal
 
 ### Aviso de compatibilidade
 
-Cartão SURFACE raio 16, padding 16/12, título 15sp TEXT medium “Antes de usar”, texto 14sp MUTED: “Jogos que detectam espaço virtual ou o GameGuardian podem se recusar a abrir. O Virtual Lab não esconde root nem contorna anti-cheat. Teste cada jogo.”
+> **Removido em 17/12/2026** a pedido do usuário. O cartão “Antes de usar” não aparece mais; o aviso de licença por app e a linha de falha ao abrir continuam.
+
+~~Cartão SURFACE raio 16, padding 16/12, título 15sp TEXT medium “Antes de usar”, texto 14sp MUTED: “Jogos que detectam espaço virtual ou o GameGuardian podem se recusar a abrir. O Virtual Lab não esconde root nem contorna anti-cheat. Teste cada jogo.”~~
 
 ### Acessibilidade
 
@@ -208,7 +212,7 @@ Contexto: apps protegidos pela verificação de licença do Google Play (detecta
 
 **Texto único do aviso** (o mesmo nos três lugares, para o usuário reconhecer): “Usa a verificação de licença do Google Play e fecha no espaço virtual.”
 
-**Diálogo de confirmação compartilhado** (AlertDialog + `UiTheme.dialog`, botões na cor padrão ACCENT; não recolorir para DANGER, porque não é ação destrutiva; cancelável por toque fora/Voltar, que equivale a Cancelar):
+**Diálogo de confirmação compartilhado** (AlertDialog + `UiTheme.dialog`, botões nas cores padrão do diálogo — desde 17/12/2026 positivo ACCENT e negativo TEXT; não recolorir para DANGER, porque não é ação destrutiva; cancelável por toque fora/Voltar, que equivale a Cancelar):
 - Título: “{nome} fecha no espaço virtual” (sem nome conhecido: “Este app fecha no espaço virtual”).
 - Mensagem: “Este app usa a verificação de licença do Google Play. No espaço virtual essa verificação não passa, então ele mostra uma tela de licença e fecha. O Virtual Lab não contorna essa proteção.” + linha em branco + “Adicione só se quiser testar mesmo assim.”
 - Botões: positivo “Adicionar mesmo assim” (segue o fluxo normal de adicionar) / negativo “Cancelar”.
@@ -241,7 +245,7 @@ Contexto: apps protegidos pela verificação de licença do Google Play (detecta
 
 #### O que NÃO fazer
 
-- Não usar DANGER/vermelho, emoji, ícone de alerta nem a palavra “erro”: não é falha do usuário nem do Virtual Lab.
+- Não usar DANGER, ACCENT (vermelho), emoji, ícone de alerta nem a palavra “erro”: não é falha do usuário nem do Virtual Lab.
 - Não desabilitar “Adicionar ao espaço” nem “Abrir”, não esconder nem rebaixar o app na lista.
 - Não oferecer “contornar”, “remover proteção”, links para tutoriais, APKs modificados ou loja.
 - Não culpar o jogo nem o usuário (“o jogo bloqueia você”, “cópia pirata”, “jogo incompatível com o Virtual Lab”).
@@ -256,7 +260,7 @@ Decisões do usuário: o projeto fica público no GitHub (`rodrigoGGmods/virtual
 
 #### Novo tipo de botão: QUIET (neutro discreto)
 
-`UiTheme.QUIET = 5`: mesmas dimensões e padding de `UiTheme.button` (altura mínima 52dp, texto em frase, `sans-serif-medium`), fundo transparente, texto MUTED, ripple padrão `0x2266D3F5`, sem contorno. Desabilitado: texto MUTED com fundo SURFACE_RAISED (padrão atual). Usado só para ações de baixa prioridade não destrutivas (“Agora não”, apoio ao canal). Não usar TAB nem QUIET_DANGER para isso.
+`UiTheme.QUIET = 5`: mesmas dimensões e padding de `UiTheme.button` (altura mínima 52dp, texto em frase, `sans-serif-medium`), fundo transparente, texto MUTED, ripple padrão (`0x1FFFFFFF` desde 17/12/2026; antes `0x2266D3F5`), sem contorno. Desabilitado: texto MUTED com fundo SURFACE_RAISED (padrão atual). Usado só para ações de baixa prioridade não destrutivas (“Agora não”, apoio ao canal). Não usar TAB nem QUIET_DANGER para isso.
 
 #### 1. Aviso de nova versão
 
@@ -270,7 +274,7 @@ Decisões do usuário: o projeto fica público no GitHub (`rodrigoGGmods/virtual
 **Posição**: somente na tela “Espaço virtual”, como cartão logo **depois do cartão de sobreposição e antes do rótulo “No espaço virtual”** (entre os itens 5 e 6 da estrutura). Ele aparece abaixo das ações principais, então nunca empurra “Adicionar app” nem fica no lugar de um toque em andamento. Não aparece em Laboratório/Diagnóstico. O selo de versão do cabeçalho não muda (continua só “0.15.2”, cinza, sem ponto, sem cor, vindo de `versionName`).
 
 **Cartão** (helper `card()` atual: SURFACE, raio 18, padding 16/14, margens 4/14):
-1. Rótulo 13sp ACCENT, normal, sem título acessível: “Atualização”.
+1. Rótulo 13sp MUTED (desde 17/12/2026; antes ACCENT, que agora é vermelho e daria tom de alarme), normal, sem título acessível: “Atualização”.
 2. Título 16sp TEXT medium, `accessibilityHeading`, 2dp abaixo do rótulo: “Nova versão disponível”.
 3. Texto 14sp MUTED, 6dp abaixo: “A versão {nova} já está no GitHub. Você está usando a {atual}. Baixe o APK e instale por cima: seus apps e dados no espaço virtual continuam.”
 4. Linha de botões (12dp acima), mesmo padrão de Abrir/Remover: **Baixar no GitHub** (SECONDARY, peso 1) + **Agora não** (QUIET, largura do conteúdo, 8dp à esquerda). Com fontScale > 1,25, empilhar: Baixar em largura total e Agora não em largura total 4dp abaixo.
@@ -314,8 +318,8 @@ Decisões do usuário: o projeto fica público no GitHub (`rodrigoGGmods/virtual
 
 | Chave / texto pt-BR | en | es | hi (a revisar) |
 |---|---|---|---|
-| Espaço virtual | Virtual space | Espacio virtual | वर्चुअल स्पेस |
-| Apps adicionados aqui rodam juntos dentro do Virtual Lab. É assim que o GameGuardian consegue ver o jogo sem root. | Apps added here run together inside Virtual Lab. That's how GameGuardian can see the game without root. | Las apps que agregas aquí se ejecutan juntas dentro de Virtual Lab. Así GameGuardian puede ver el juego sin root. | यहाँ जोड़े गए ऐप Virtual Lab के अंदर एक साथ चलते हैं। इसी तरह GameGuardian बिना रूट के गेम को देख पाता है। |
+| Espaço virtual (aba “Voltar ao espaço virtual”/navegação; o título da tela foi removido em 17/12/2026) | Virtual space | Espacio virtual | वर्चुअल स्पेस |
+| ~~Apps adicionados aqui rodam juntos dentro do Virtual Lab. É assim que o GameGuardian consegue ver o jogo sem root.~~ (removido em 17/12/2026) | Apps added here run together inside Virtual Lab. That's how GameGuardian can see the game without root. | Las apps que agregas aquí se ejecutan juntas dentro de Virtual Lab. Así GameGuardian puede ver el juego sin root. | यहाँ जोड़े गए ऐप Virtual Lab के अंदर एक साथ चलते हैं। इसी तरह GameGuardian बिना रूट के गेम को देख पाता है। |
 | Adicionar app | Add app | Agregar app | ऐप जोड़ें |
 | Arquivo APK | APK file | Archivo APK | APK फ़ाइल |
 | No espaço virtual | In the virtual space | En el espacio virtual | वर्चुअल स्पेस में |
@@ -344,3 +348,79 @@ Decisões do usuário: o projeto fica público no GitHub (`rodrigoGGmods/virtual
 Os demais textos já especificados neste arquivo são traduzidos pelo implementador seguindo o glossário e estas regras; os de hindi ficam marcados como a revisar.
 
 **Revisão por captura obrigatória**: cartão de atualização (1,0 e 1,5), botão do YouTube no fim da tela, e a tela “Espaço virtual” + diálogo de licença em en, es e hi (hindi a 1,0 e 1,5, conferindo corte de matras), além de TalkBack lendo os botões do cartão de atualização.
+
+### Identidade vermelho e preto, logo e tela inicial enxuta (17/12/2026)
+
+Pedido do usuário: tirar da tela inicial o título/introdução e o cartão “Antes de usar”, criar uma logo para o app e adotar vermelho e preto como cores padrão. Esta subseção **substitui**: a tabela “Tokens de cor” e a direção “azul profundo e ciano” (0.3.0); o item 2 (título “Espaço virtual” + frase) e o item 8/“Aviso de compatibilidade” da estrutura do espaço virtual; o ripple `0x2266D3F5`; a cor ACCENT do rótulo “Atualização” e da linha “Preparando o espaço virtual…”. O restante (tipografia, espaçamentos, tipos de botão, acessibilidade, textos) continua valendo.
+
+#### 1. Paleta (fonte única: `UiTheme.java`)
+
+| Token | Hex | `Color.rgb` | Uso |
+|---|---|---|---|
+| BACKGROUND | `#0B0B0C` | 11, 11, 12 | Fundo das telas, barras do sistema, fundo do ícone |
+| SURFACE | `#1C191A` | 28, 25, 26 | Cartões, selo de versão, diálogos |
+| SURFACE_RAISED | `#2A2527` | 42, 37, 39 | Botão SECONDARY, aba selecionada, desabilitado, slot de ícone |
+| TEXT | `#F6F1F1` | 246, 241, 241 | Texto principal |
+| MUTED | `#BCB2B3` | 188, 178, 179 | Texto secundário, QUIET, desabilitado |
+| ACCENT | `#FF4D4F` | 255, 77, 79 | Vermelho da marca: botão PRIMARY, aba selecionada, selo GameGuardian, rótulos superiores, ProgressBar, botão positivo de diálogo, fallback “APK”, logo |
+| ACCENT_INK | `#140506` | 20, 5, 6 | Texto sobre o botão vermelho (preto avermelhado) |
+| LINE | `#433A3D` | 67, 58, 61 | Contorno do SECONDARY e linhas discretas |
+| SUCCESS | `#9CE6C3` | 156, 230, 195 | Continua verde, sem mudança |
+| WARNING | `#EFCF94` | 239, 207, 148 | Continua âmbar, sem mudança |
+| DANGER | `#FFB1C1` | 255, 177, 193 | Rosa claro: erros e ações destrutivas (só texto) |
+
+Neutros com leve tom quente para combinar com o vermelho; nada de azul. Ripple de todos os botões: `0x1FFFFFFF` (branco 12%), neutro e visível tanto no vermelho quanto no preto (substitui `0x2266D3F5`). Barras de status e navegação: `BACKGROUND` `#0B0B0C` em todas as Activities (MainActivity, GenericHostActivity, GuestHostActivity, GenericErrorScreen, GuestErrorScreen), ícones claros do tema Material escuro. No Android 15+ com edge-to-edge a cor vem do fundo do root, também BACKGROUND.
+
+**Texto do botão vermelho**: preto (`ACCENT_INK`), não branco. Um único vermelho não consegue ter contraste ≥ 4,5:1 com texto branco *e* ao mesmo tempo como texto sobre o fundo escuro (branco sobre `#FF4D4F` = 3,27:1, reprovado). Preto sobre vermelho é também o par da identidade.
+
+**Contraste WCAG (texto normal, mínimo 4,5:1)**
+
+| Texto | sobre BACKGROUND | sobre SURFACE | sobre SURFACE_RAISED |
+|---|---|---|---|
+| TEXT | 17,59 | 15,60 | 13,48 |
+| MUTED | 9,52 | 8,44 | 7,30 |
+| ACCENT | 6,02 | 5,34 | 4,62 |
+| SUCCESS | 13,60 | 12,07 | 10,43 |
+| WARNING | 13,14 | 11,65 | 10,07 |
+| DANGER | 11,53 | 10,23 | 8,84 |
+
+ACCENT_INK sobre ACCENT: 6,10:1. MUTED desabilitado sobre SURFACE_RAISED: 7,30:1. Separação não textual: SURFACE/BACKGROUND 1,13; SURFACE_RAISED/BACKGROUND 1,30; LINE/SURFACE 1,59 (cartões dependem também do raio e do espaçamento, como antes). ACCENT sobre SURFACE_RAISED (aba selecionada) passa com folga pequena: não escurecer ACCENT nem clarear SURFACE_RAISED sem recalcular.
+
+**Perigo distinto do vermelho da marca** — três regras juntas, nunca só a cor:
+1. Tom: ACCENT é vermelho saturado (luminância 0,27); DANGER é rosa claro (luminância 0,57). Contraste entre os dois 1,92:1, distinguíveis por claridade e saturação.
+2. Papel: ACCENT é marca/ação e **nunca** colore mensagem de estado ou erro. DANGER é **só texto** (QUIET_DANGER sem preenchimento, botão destrutivo de diálogo, mensagens de falha), nunca preenchimento. Logo, “botão vermelho cheio” = ação principal; “texto rosa sem fundo” = destrutivo/erro.
+3. Palavra: toda falha/ação destrutiva já tem verbo explícito (“Remover”, “Não foi possível…”).
+
+Consequências para o implementador:
+- `UiTheme.dialog`: botão positivo ACCENT; negativo e neutro **TEXT** (antes ACCENT). No diálogo de remoção, o positivo continua recolorido para DANGER, então “Remover” (rosa) e “Cancelar” (branco) não competem. No diálogo de licença, “Adicionar mesmo assim” ACCENT e “Cancelar” TEXT.
+- Estados em andamento usam MUTED, não ACCENT: “Preparando o espaço virtual…” (VirtualSpacePanel), “Abrindo teste…” e “Teste em andamento” (LaboratoryPanel). O ProgressBar continua com tinta ACCENT.
+- Rótulo “Atualização” do cartão de nova versão: MUTED (vermelho daria tom de urgência, contra a regra do cartão).
+- Mantêm ACCENT: aba selecionada, selo “GameGuardian” (seletor e cartão), rótulos superiores “EXECUÇÃO EXPERIMENTAL”/“LABORATÓRIO”/“ESPAÇO VIRTUAL”, fallback “APK” do ícone, ProgressBar, botão PRIMARY.
+- O aviso de licença do Google Play continua WARNING (agora 11,65:1 sobre SURFACE e 10,07:1 sobre SURFACE_RAISED). Não passa para vermelho.
+- Fixture (`labfixture/.../CounterActivity.java`): por regra ela repete os tokens aprovados; atualizar TEXT, MUTED, ACCENT, fundo/superfícies e ripple para os valores acima na mesma entrega (baixa prioridade, não bloqueia).
+- Nenhuma outra cor avulsa. Se ACCENT mudar, atualizar também as cores fixas dos vetores da logo.
+
+#### 2. Tela inicial enxuta
+
+- Remover o título grande “Espaço virtual” (28sp) e a frase “Apps adicionados aqui rodam juntos…”. Remover o cartão “Antes de usar” inteiro. Apagar as strings órfãs correspondentes nos quatro idiomas, se existirem. (No código-fonte desta pasta em 17/12/2026 esses elementos já não aparecem em VirtualSpacePanel nem em `strings.xml`; conferir no build que vai para o celular.)
+- Nada precisa migrar: o “por que” está no estado vazio (“Adicione o GameGuardian e o jogo… Os dois precisam estar aqui dentro.”); o risco de jogo recusar aparece no momento certo — antes de adicionar (aviso de licença) e ao falhar (“Alguns jogos recusam abrir em espaço virtual ou com o GameGuardian presente. O Virtual Lab não contorna essas proteções.”). Não criar substituto, tooltip ou rodapé com o texto removido.
+- Nova ordem do topo: cabeçalho (logo + “Virtual Lab” + versão) → espaçador 12dp → linha de estado (só ocupa espaço quando tem texto; com texto vazio fica GONE) → ações **Adicionar app / Arquivo APK** (14dp acima) → sobreposição → atualização → “No espaço virtual” + contagem → lista/vazio → Ferramentas → apoio ao canal. A ação principal fica visível sem rolar.
+
+#### 3. Logo
+
+Conceito original: **moldura arredondada aberta** (o espaço virtual) com um **V** maciço no centro (Virtual) e um **bloco branco** no canto aberto (o app entrando no espaço). Vermelho `#FF4D4F` sobre preto `#0B0B0C`; bloco `#F6F1F1`. Sem relação com logos de GameGuardian, Android, YouTube ou outras marcas. Sem texto dentro do ícone.
+
+Geometria (grade 108): moldura = traço 5 com pontas redondas, cantos raio 12, de (30,30) a (78,78), aberta entre (60,30) e (78,48); V = polígono (40,42)(47,5,42)(54,56,86)(60,5,42)(68,42)(57,5,66)(50,5,66); bloco = quadrado 10×10 em (67,31), raio 2,5. Tudo dentro do círculo seguro de 66dp (ponto mais distante ≈ 32,5dp do centro). Referência: `documentacao/logo.svg`.
+
+Arquivos (validados com `xml.etree` e `aapt2 compile`):
+- `app/src/main/res/drawable/ic_launcher_foreground.xml` — vector 108dp.
+- `app/src/main/res/drawable/ic_launcher_background.xml` — vector 108dp preenchido com `#0B0B0C`.
+- `app/src/main/res/drawable/ic_launcher_monochrome.xml` — mesmas formas em uma cor (ícone temático do Android 13+).
+- `app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` e `ic_launcher_round.xml` — `adaptive-icon` com background, foreground e monochrome. minSdk 26: não há PNG por densidade.
+- `app/src/main/res/drawable/logo_mark.xml` — recorte 54×54 da grade (27..81), 28dp, sem fundo, para o cabeçalho.
+
+Manifesto: em `<application>`, `android:icon="@mipmap/ic_launcher"` e `android:roundIcon="@mipmap/ic_launcher_round"`.
+
+**Cabeçalho**: `ImageView` com `R.drawable.logo_mark`, 28×28dp, à esquerda de “Virtual Lab”, centralizado verticalmente na linha (`brand` já usa `CENTER_VERTICAL`), margem direita 10dp, sem fundo, sem tint, `scaleType` FIT_CENTER. Decorativa: `setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO)` e `contentDescription` nulo (o nome “Virtual Lab” já é lido logo ao lado). Padding do cabeçalho inalterado (20/16/20/4); “Virtual Lab” continua 20sp TEXT medium com peso 1; selo de versão inalterado (12sp MUTED sobre SURFACE, raio 8). A logo não é tocável. Não colocar a logo em outras telas, diálogos ou cartões.
+
+**Revisão por captura obrigatória**: ícone no launcher (máscara redonda e squircle da Xiaomi), ícone temático ligado no Android 13+, cabeçalho com a logo, tela inicial vazia e com lista na nova paleta, aba selecionada em Laboratório/Diagnóstico, diálogo de remoção (Remover rosa × Cancelar branco), diálogo de licença, cartão de atualização e fonte 1,5.
