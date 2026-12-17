@@ -44,28 +44,26 @@ final class InstalledAppsDialog extends Dialog {
         LinearLayout root = new LinearLayout(activity); root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(20), dp(16), dp(20), dp(16));
         LinearLayout header = new LinearLayout(activity); header.setGravity(Gravity.CENTER_VERTICAL); root.addView(header);
-        TextView title = new TextView(activity); title.setText(virtual() ? "Adicionar app" : "Do celular"); UiTheme.text(title, 24, UiTheme.TEXT, true);
+        TextView title = new TextView(activity); title.setText(virtual() ? R.string.picker_title_virtual : R.string.picker_title_library); UiTheme.text(title, 24, UiTheme.TEXT, true);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        Button close = new Button(activity); close.setText("Fechar"); UiTheme.button(close, UiTheme.SECONDARY);
+        Button close = new Button(activity); close.setText(R.string.close); UiTheme.button(close, UiTheme.SECONDARY);
         close.setOnClickListener(view -> dismiss()); header.addView(close);
         TextView description = new TextView(activity);
-        description.setText(virtual()
-            ? "Escolha um app instalado. No espaço virtual ele terá dados próprios; o app do celular continua como está."
-            : "Escolha um aplicativo com tela inicial. O Android pode limitar quais apps aparecem aqui.");
+        description.setText(virtual() ? R.string.picker_intro_virtual : R.string.picker_intro_library);
         UiTheme.text(description, 14, UiTheme.MUTED, false); description.setPadding(0, dp(14), 0, dp(16)); root.addView(description);
-        EditText search = new EditText(activity); search.setSingleLine(true); search.setHint("Buscar nome ou pacote");
+        EditText search = new EditText(activity); search.setSingleLine(true); search.setHint(R.string.picker_search_hint);
         UiTheme.text(search, 16, UiTheme.TEXT, false); search.setHintTextColor(UiTheme.MUTED);
         search.setPadding(dp(14), dp(12), dp(14), dp(12)); search.setMinimumHeight(dp(52));
         search.setBackground(UiTheme.shape(activity, UiTheme.SURFACE_RAISED, 12, false));
         search.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        search.setContentDescription("Buscar aplicativos instalados por nome ou pacote"); root.addView(search);
-        count = new TextView(activity); count.setText("Carregando aplicativos…"); UiTheme.text(count, 13, UiTheme.MUTED, false);
+        search.setContentDescription(activity.getString(R.string.picker_search_desc)); root.addView(search);
+        count = new TextView(activity); count.setText(R.string.picker_loading_apps); UiTheme.text(count, 13, UiTheme.MUTED, false);
         count.setPadding(0, dp(12), 0, dp(12)); root.addView(count);
         FrameLayout resultArea = new FrameLayout(activity); root.addView(resultArea, new LinearLayout.LayoutParams(-1, 0, 1));
         ListView list = new ListView(activity); list.setDivider(null); list.setAdapter(adapter);
         list.setPadding(0, 0, 0, dp(4)); list.setClipToPadding(false); resultArea.addView(list, new FrameLayout.LayoutParams(-1, -1));
         empty = new TextView(activity); empty.setGravity(Gravity.CENTER); empty.setPadding(dp(20), dp(20), dp(20), dp(20));
-        empty.setText("Carregando…"); UiTheme.text(empty, 16, UiTheme.MUTED, false);
+        empty.setText(R.string.picker_loading); UiTheme.text(empty, 16, UiTheme.MUTED, false);
         resultArea.addView(empty, new FrameLayout.LayoutParams(-1, -1)); list.setEmptyView(empty);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
@@ -92,7 +90,7 @@ final class InstalledAppsDialog extends Dialog {
             } catch (Exception error) {
                 main.post(() -> {
                     if (closed) return;
-                    count.setText("Não foi possível ler a lista."); empty.setText("Feche e tente novamente. A biblioteca atual permanece intacta.");
+                    count.setText(R.string.picker_failed); empty.setText(R.string.picker_failed_detail);
                 });
             }
         });
@@ -110,8 +108,8 @@ final class InstalledAppsDialog extends Dialog {
         filtered.clear(); iconGeneration++; String match = normalize(query.trim());
         for (InstalledApps.Item item : all)
             if (normalize(item.label + " " + item.packageName).contains(match)) filtered.add(item);
-        count.setText(filtered.size() + (filtered.size() == 1 ? " aplicativo" : " aplicativos"));
-        empty.setText(match.isEmpty() ? "Nenhum aplicativo disponível nesta lista." : "Nenhum aplicativo encontrado. Tente outro nome ou pacote.");
+        count.setText(activity.getResources().getQuantityString(R.plurals.picker_count, filtered.size(), filtered.size()));
+        empty.setText(match.isEmpty() ? R.string.picker_empty : R.string.picker_no_match);
         adapter.notifyDataSetChanged();
     }
     private static String normalize(String value) {
@@ -159,25 +157,25 @@ final class InstalledAppsDialog extends Dialog {
                 TextView badge = new TextView(activity); badge.setText("GameGuardian");
                 UiTheme.text(badge, 13, UiTheme.ACCENT, false); badge.setPadding(0, dp(4), 0, 0); label.addView(badge);
             }
-            TextView info = new TextView(activity); info.setText(item.packageName + "\nVersão " + item.version);
+            TextView info = new TextView(activity); info.setText(item.packageName + "\n" + activity.getString(R.string.picker_version, item.version));
             UiTheme.text(info, 13, UiTheme.MUTED, false); info.setPadding(0, dp(6), 0, dp(8)); label.addView(info);
             TextView structure = new TextView(activity);
-            structure.setText(item.split ? "Conjunto de APKs · " + (item.splitCount + 1) + " partes" : "APK único");
+            structure.setText(item.split ? activity.getString(R.string.picker_split, item.splitCount + 1) : activity.getString(R.string.picker_single));
             UiTheme.text(structure, 13, UiTheme.MUTED, false); structure.setPadding(0, dp(6), 0, dp(8)); card.addView(structure);
             if (licensed) {
-                TextView warning = new TextView(activity); warning.setText(VirtualSpacePanel.PLAY_LICENSE_NOTICE);
+                TextView warning = new TextView(activity); warning.setText(R.string.license_notice);
                 UiTheme.text(warning, 13, UiTheme.WARNING, false); warning.setPadding(0, 0, 0, dp(8)); card.addView(warning);
             }
             if (added) {
-                TextView already = new TextView(activity); already.setText("Já está no espaço virtual");
+                TextView already = new TextView(activity); already.setText(R.string.picker_already);
                 UiTheme.text(already, 13, UiTheme.SUCCESS, false); already.setPadding(0, 0, 0, dp(8)); card.addView(already);
             }
             Button add = new Button(activity);
-            add.setText(added ? "Adicionado" : virtual() ? "Adicionar ao espaço" : "Adicionar");
+            add.setText(added ? R.string.picker_added : virtual() ? R.string.picker_add_space : R.string.picker_add);
             UiTheme.button(add, gg && !added && !licensed ? UiTheme.PRIMARY : UiTheme.SECONDARY);
             add.setEnabled(!added);
-            add.setContentDescription(!virtual() ? "Adicionar " + item.label + " à biblioteca"
-                : "Adicionar " + item.label + " ao espaço virtual" + (licensed ? ". Atenção: fecha no espaço virtual." : ""));
+            add.setContentDescription(activity.getString(!virtual() ? R.string.picker_add_library_desc
+                : licensed ? R.string.picker_add_space_desc_license : R.string.picker_add_space_desc, item.label));
             add.setOnClickListener(view -> {
                 if (closed) return;
                 dismiss();

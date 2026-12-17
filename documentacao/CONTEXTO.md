@@ -33,3 +33,12 @@
   - Testado no emulador com um APK de teste sem código que só declara a activity (os scripts de geração ficaram fora do projeto).
   - CatalogChecks: PASSED 25 checks.
   - Instalada no celular com `-r`. O cartão do Online Strike já mostra o aviso, e o GameGuardian continua no espaço.
+- Versão 0.16.0 (17/12/2026): projeto publicado em https://github.com/rodrigoGGmods/virtual-lab (público, branch `main`).
+  - Novidades:
+    - aviso de nova versão: `UpdateChecker` consulta a última Release pública, no máximo a cada 6 h; o cartão traz "Baixar no GitHub" e "Agora não";
+    - botão discreto "Apoie o canal no YouTube" (https://www.youtube.com/@rodrigogg3019);
+    - idiomas en (padrão), es, hi e pt, com `localeConfig`.
+  - Especificação: DESIGN.md, "Atualização, apoio ao canal e idiomas".
+  - Laboratório e Diagnóstico continuam só em pt.
+  - APKs não vão para o git: ficam nas Releases. A chave de teste continua fora do repositório.
+  - CatalogChecks: PASSED 25 checks.

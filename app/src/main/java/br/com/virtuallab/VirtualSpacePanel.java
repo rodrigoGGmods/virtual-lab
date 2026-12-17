@@ -40,7 +40,8 @@ final class VirtualSpacePanel extends LinearLayout {
     private final TextView status, count;
     private final ProgressBar progress;
     private final Button add, file, retry;
-    private final LinearLayout overlayCard, list;
+    private final LinearLayout overlayCard, updateCard, list;
+    private final ExecutorService updates = Executors.newSingleThreadExecutor();
     private final List<VirtualSpace.App> apps = new ArrayList<>();
     private boolean ready, busy, closed, ggOnPhone;
 
@@ -48,8 +49,8 @@ final class VirtualSpacePanel extends LinearLayout {
         super(activity);
         this.activity = activity; this.pickApk = pickApk; this.openTools = openTools;
         setOrientation(VERTICAL);
-        label(this, "Espaço virtual", 28, UiTheme.TEXT, true).setPadding(0, dp(6), 0, dp(8));
-        label(this, "Apps adicionados aqui rodam juntos dentro do Virtual Lab. É assim que o GameGuardian consegue ver o jogo sem root.",
+        label(this, G(R.string.vs_title), 28, UiTheme.TEXT, true).setPadding(0, dp(6), 0, dp(8));
+        label(this, G(R.string.vs_intro),
             16, UiTheme.MUTED, false).setPadding(0, 0, 0, dp(14));
 
         LinearLayout statusRow = new LinearLayout(activity); statusRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -62,17 +63,17 @@ final class VirtualSpacePanel extends LinearLayout {
         status.setMaxLines(6);
         statusRow.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
         addView(statusRow);
-        retry = new Button(activity); retry.setText("Tentar novamente"); UiTheme.button(retry, UiTheme.SECONDARY);
+        retry = new Button(activity); retry.setText(R.string.retry); UiTheme.button(retry, UiTheme.SECONDARY);
         retry.setVisibility(GONE); retry.setOnClickListener(v -> refresh());
         addView(retry, margins(-1, 8, 0));
 
         boolean stack = getResources().getConfiguration().fontScale > 1.25f;
         LinearLayout actions = new LinearLayout(activity); actions.setOrientation(stack ? VERTICAL : HORIZONTAL);
-        add = new Button(activity); add.setText("Adicionar app"); UiTheme.button(add, UiTheme.PRIMARY);
-        add.setContentDescription("Adicionar um app instalado ao espaço virtual");
+        add = new Button(activity); add.setText(R.string.add_app); UiTheme.button(add, UiTheme.PRIMARY);
+        add.setContentDescription(G(R.string.add_app_desc));
         add.setOnClickListener(v -> pickInstalled());
-        file = new Button(activity); file.setText("Arquivo APK"); UiTheme.button(file, UiTheme.SECONDARY);
-        file.setContentDescription("Adicionar um arquivo APK ao espaço virtual");
+        file = new Button(activity); file.setText(R.string.apk_file); UiTheme.button(file, UiTheme.SECONDARY);
+        file.setContentDescription(G(R.string.apk_file_desc));
         file.setOnClickListener(v -> { if (ready && !busy) pickApk.run(); });
         LinearLayout.LayoutParams first = stack ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1);
         LinearLayout.LayoutParams second = stack ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1);
@@ -81,31 +82,98 @@ final class VirtualSpacePanel extends LinearLayout {
         addView(actions, margins(-1, 14, 14));
 
         overlayCard = card(this); overlayCard.setVisibility(GONE);
+        updateCard = card(this); updateCard.setVisibility(GONE);
 
-        label(this, "No espaço virtual", 20, UiTheme.TEXT, true).setPadding(0, dp(10), 0, dp(4));
+        label(this, G(R.string.vs_list_title), 20, UiTheme.TEXT, true).setPadding(0, dp(10), 0, dp(4));
         count = label(this, "", 14, UiTheme.MUTED, false); count.setPadding(0, 0, 0, dp(12));
         list = new LinearLayout(activity); list.setOrientation(VERTICAL); addView(list);
 
         LinearLayout notice = card(this);
-        label(notice, "Antes de usar", 20, UiTheme.TEXT, true).setPadding(0, 0, 0, dp(8));
-        label(notice, "Jogos que detectam espaço virtual ou o GameGuardian podem se recusar a abrir. O Virtual Lab não esconde root nem contorna anti-cheat. Teste cada jogo.",
+        label(notice, G(R.string.before_use_title), 20, UiTheme.TEXT, true).setPadding(0, 0, 0, dp(8));
+        label(notice, G(R.string.before_use_text),
             14, UiTheme.MUTED, false);
 
-        label(this, "Ferramentas", 13, UiTheme.MUTED, false).setPadding(0, dp(18), 0, dp(6));
-        Button tools = new Button(activity); tools.setText("Laboratório e diagnóstico"); UiTheme.button(tools, UiTheme.SECONDARY);
+        label(this, G(R.string.tools), 13, UiTheme.MUTED, false).setPadding(0, dp(18), 0, dp(6));
+        Button tools = new Button(activity); tools.setText(R.string.lab_and_diagnostics); UiTheme.button(tools, UiTheme.SECONDARY);
         tools.setOnClickListener(v -> openTools.run());
         addView(tools, margins(-1, 0, 8));
+
+        // Discreet support link, last item of the screen (DESIGN.md "Atualização, apoio ao canal e idiomas").
+        Button support = new Button(activity); support.setText(R.string.support_channel); UiTheme.button(support, UiTheme.QUIET);
+        support.setTextSize(14); support.setContentDescription(G(R.string.support_channel_desc));
+        LinearLayout.LayoutParams supportLayout = margins(-2, 16, 8); supportLayout.gravity = Gravity.CENTER_HORIZONTAL;
+        addView(support, supportLayout);
+        TextView supportFailed = label(this, G(R.string.support_failed), 13, UiTheme.MUTED, false);
+        supportFailed.setGravity(Gravity.CENTER); supportFailed.setTextIsSelectable(true);
+        supportFailed.setPadding(0, dp(4), 0, 0); supportFailed.setVisibility(GONE);
+        support.setOnClickListener(v -> {
+            try { activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(YOUTUBE))); supportFailed.setVisibility(GONE); }
+            catch (ActivityNotFoundException error) { supportFailed.setVisibility(VISIBLE); }
+        });
         refresh();
+        checkUpdate();
+    }
+
+    static final String YOUTUBE = "https://www.youtube.com/@rodrigogg3019";
+    private static final long UPDATE_INTERVAL_MS = 6L * 60 * 60 * 1000;
+
+    private String G(int id, Object... args) { return activity.getString(id, args); }
+
+    /** At most every 6 h; silent on any failure. Runs apart from the engine worker. */
+    private void checkUpdate() {
+        android.content.SharedPreferences prefs = activity.getSharedPreferences("updates", 0);
+        updates.execute(() -> {
+            long now = System.currentTimeMillis();
+            String version = prefs.getString("version", ""), page = prefs.getString("page", "");
+            if (now - prefs.getLong("checked", 0) >= UPDATE_INTERVAL_MS || now < prefs.getLong("checked", 0)) {
+                UpdateChecker.Release release = UpdateChecker.newer(activity.getApplicationContext());
+                version = release == null ? "" : release.version; page = release == null ? "" : release.page;
+                prefs.edit().putLong("checked", now).putString("version", version).putString("page", page).apply();
+            }
+            String installed = UpdateChecker.installedVersion(activity);
+            String dismissed = prefs.getString("dismissed", "");
+            if (version.isEmpty() || UpdateChecker.compare(version, installed) <= 0) return;
+            if (!dismissed.isEmpty() && UpdateChecker.compare(version, dismissed) <= 0) return;
+            final String newer = version, link = page.isEmpty() ? UpdateChecker.RELEASES_PAGE : page;
+            ui(() -> showUpdate(newer, installed, link, prefs));
+        });
+    }
+
+    private void showUpdate(String newer, String installed, String link, android.content.SharedPreferences prefs) {
+        updateCard.removeAllViews();
+        label(updateCard, G(R.string.update_label), 13, UiTheme.ACCENT, false);
+        label(updateCard, G(R.string.update_title), 16, UiTheme.TEXT, true).setPadding(0, dp(2), 0, 0);
+        label(updateCard, G(R.string.update_text, newer, installed), 14, UiTheme.MUTED, false).setPadding(0, dp(6), 0, 0);
+        boolean stack = getResources().getConfiguration().fontScale > 1.25f;
+        LinearLayout buttons = new LinearLayout(activity); buttons.setOrientation(stack ? VERTICAL : HORIZONTAL);
+        buttons.setGravity(Gravity.CENTER_VERTICAL);
+        Button download = new Button(activity); download.setText(R.string.update_download); UiTheme.button(download, UiTheme.SECONDARY);
+        download.setContentDescription(G(R.string.update_download_desc, newer));
+        Button later = new Button(activity); later.setText(R.string.update_not_now); UiTheme.button(later, UiTheme.QUIET);
+        later.setContentDescription(G(R.string.update_hide_desc, newer));
+        LinearLayout.LayoutParams first = stack ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1);
+        LinearLayout.LayoutParams second = stack ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(-2, -2);
+        if (stack) second.topMargin = dp(4); else second.leftMargin = dp(8);
+        buttons.addView(download, first); buttons.addView(later, second);
+        LinearLayout.LayoutParams buttonsLayout = new LinearLayout.LayoutParams(-1, -2); buttonsLayout.topMargin = dp(12);
+        updateCard.addView(buttons, buttonsLayout);
+        TextView failed = label(updateCard, G(R.string.update_browser_failed), 13, UiTheme.WARNING, false);
+        failed.setTextIsSelectable(true); failed.setPadding(0, dp(8), 0, 0); failed.setVisibility(GONE);
+        download.setOnClickListener(v -> {
+            try { activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link))); failed.setVisibility(GONE); }
+            catch (ActivityNotFoundException error) { failed.setVisibility(VISIBLE); }
+        });
+        later.setOnClickListener(v -> { prefs.edit().putString("dismissed", newer).apply(); updateCard.setVisibility(GONE); });
+        updateCard.setVisibility(VISIBLE);
     }
 
     void onResume() { if (ready) renderOverlay(); }
 
-    static final String PLAY_LICENSE_NOTICE = "Usa a verificação de licença do Google Play e fecha no espaço virtual.";
     /** APK copy waiting for the user's answer to the license warning. */
     private File pendingCopy;
 
     void close() {
-        closed = true; worker.shutdownNow(); main.removeCallbacksAndMessages(null);
+        closed = true; worker.shutdownNow(); updates.shutdownNow(); main.removeCallbacksAndMessages(null);
         File copy = pendingCopy; pendingCopy = null;
         //noinspection ResultOfMethodCallIgnored
         if (copy != null) copy.delete();
@@ -115,12 +183,10 @@ final class VirtualSpacePanel extends LinearLayout {
     static void confirmPlayLicense(Activity activity, String label, Runnable add, Runnable cancel) {
         boolean named = label != null && !label.trim().isEmpty();
         AlertDialog dialog = new AlertDialog.Builder(activity)
-            .setTitle(named ? label + " fecha no espaço virtual" : "Este app fecha no espaço virtual")
-            .setMessage("Este app usa a verificação de licença do Google Play. No espaço virtual essa verificação não passa, "
-                + "então ele mostra uma tela de licença e fecha. O Virtual Lab não contorna essa proteção.\n\n"
-                + "Adicione só se quiser testar mesmo assim.")
-            .setPositiveButton("Adicionar mesmo assim", (d, w) -> add.run())
-            .setNegativeButton("Cancelar", (d, w) -> { if (cancel != null) cancel.run(); })
+            .setTitle(named ? activity.getString(R.string.license_dialog_title_named, label) : activity.getString(R.string.license_dialog_title))
+            .setMessage(R.string.license_dialog_message)
+            .setPositiveButton(R.string.add_anyway, (d, w) -> add.run())
+            .setNegativeButton(R.string.cancel, (d, w) -> { if (cancel != null) cancel.run(); })
             .setOnCancelListener(d -> { if (cancel != null) cancel.run(); })
             .create();
         dialog.setCancelable(true); dialog.setCanceledOnTouchOutside(true);
@@ -131,7 +197,7 @@ final class VirtualSpacePanel extends LinearLayout {
     void refresh() {
         ready = false; setBusy(true);
         progress.setVisibility(VISIBLE); retry.setVisibility(GONE);
-        say(apps.isEmpty() ? "Preparando o espaço virtual…" : "Atualizando…", UiTheme.MUTED);
+        say(G(apps.isEmpty() ? R.string.preparing : R.string.updating), UiTheme.MUTED);
         worker.execute(() -> {
             try {
                 List<VirtualSpace.App> loaded = VirtualSpace.list(activity.getApplicationContext());
@@ -143,7 +209,7 @@ final class VirtualSpacePanel extends LinearLayout {
                     progress.setVisibility(GONE); say("", UiTheme.MUTED); render(); });
             } catch (Exception error) {
                 ui(() -> { progress.setVisibility(GONE); setBusy(false); add.setEnabled(false); file.setEnabled(false);
-                    say("O espaço virtual não iniciou\n" + message(error), UiTheme.DANGER); retry.setVisibility(VISIBLE); });
+                    say(G(R.string.engine_not_started, message(error)), UiTheme.DANGER); retry.setVisibility(VISIBLE); });
             }
         });
     }
@@ -151,13 +217,13 @@ final class VirtualSpacePanel extends LinearLayout {
     /** Called by the activity with an APK chosen in the document picker. */
     void addApk(Uri uri) {
         if (!ready || busy) return;
-        setBusy(true); progress.setVisibility(VISIBLE); say("Lendo o arquivo…", UiTheme.MUTED);
+        setBusy(true); progress.setVisibility(VISIBLE); say(G(R.string.reading_file), UiTheme.MUTED);
         worker.execute(() -> {
             File copy = new File(activity.getCacheDir(), "espaco-virtual-import.apk");
             try {
                 try (InputStream input = activity.getContentResolver().openInputStream(uri);
                      OutputStream output = new FileOutputStream(copy)) {
-                    if (input == null) throw new java.io.IOException("Arquivo indisponível.");
+                    if (input == null) throw new java.io.IOException(G(R.string.file_unavailable));
                     byte[] buffer = new byte[64 * 1024]; int read;
                     while ((read = input.read(buffer)) > 0) output.write(buffer, 0, read);
                 }
@@ -171,14 +237,14 @@ final class VirtualSpacePanel extends LinearLayout {
                         //noinspection ResultOfMethodCallIgnored
                         copy.delete();
                         setBusy(false);
-                        say(label != null ? label + " não foi adicionado." : "O arquivo não foi adicionado.", UiTheme.MUTED);
+                        say(label != null ? G(R.string.not_added_named, label) : G(R.string.not_added_file), UiTheme.MUTED);
                     });
                 });
             } catch (Exception error) {
                 //noinspection ResultOfMethodCallIgnored
                 copy.delete();
                 ui(() -> { progress.setVisibility(GONE); setBusy(false);
-                    say("Não foi possível adicionar o arquivo\n" + message(error), UiTheme.DANGER); });
+                    say(G(R.string.add_file_failed, message(error)), UiTheme.DANGER); });
             }
         });
     }
@@ -197,15 +263,15 @@ final class VirtualSpacePanel extends LinearLayout {
 
     private void installFile(File copy, String label) {
         progress.setVisibility(VISIBLE);
-        say(label != null ? "Adicionando " + label + " ao espaço virtual…" : "Adicionando arquivo ao espaço virtual…", UiTheme.MUTED);
+        say(label != null ? G(R.string.adding_named, label) : G(R.string.adding_file), UiTheme.MUTED);
         worker.execute(() -> {
             try {
                 String name = VirtualSpace.addFile(activity.getApplicationContext(), copy);
                 String shown = label != null ? label : name;
-                ui(() -> { say(shown + " foi adicionado ao espaço virtual.", UiTheme.SUCCESS); reloadList(); });
+                ui(() -> { say(G(R.string.added_named, shown), UiTheme.SUCCESS); reloadList(); });
             } catch (Exception error) {
                 ui(() -> { progress.setVisibility(GONE); setBusy(false);
-                    say("Não foi possível adicionar o arquivo\n" + message(error), UiTheme.DANGER); });
+                    say(G(R.string.add_file_failed, message(error)), UiTheme.DANGER); });
             } finally {
                 //noinspection ResultOfMethodCallIgnored
                 copy.delete();
@@ -223,14 +289,14 @@ final class VirtualSpacePanel extends LinearLayout {
     private void addInstalled(String packageName, String label) {
         if (!ready || busy) return;
         setBusy(true); progress.setVisibility(VISIBLE);
-        say("Adicionando " + label + " ao espaço virtual…", UiTheme.MUTED);
+        say(G(R.string.adding_named, label), UiTheme.MUTED);
         worker.execute(() -> {
             try {
                 VirtualSpace.addInstalled(packageName);
-                ui(() -> { say(label + " foi adicionado ao espaço virtual.", UiTheme.SUCCESS); reloadList(); });
+                ui(() -> { say(G(R.string.added_named, label), UiTheme.SUCCESS); reloadList(); });
             } catch (Exception error) {
                 ui(() -> { progress.setVisibility(GONE); setBusy(false);
-                    say("Não foi possível adicionar " + label + "\n" + message(error), UiTheme.DANGER); });
+                    say(G(R.string.add_failed_named, label, message(error)), UiTheme.DANGER); });
             }
         });
     }
@@ -248,16 +314,14 @@ final class VirtualSpacePanel extends LinearLayout {
 
     private void open(VirtualSpace.App app, Button button) {
         if (busy) return;
-        button.setEnabled(false); button.setText("Abrindo…");
+        button.setEnabled(false); button.setText(R.string.opening);
         worker.execute(() -> {
             try {
                 VirtualSpace.launch(app.packageName);
-                ui(() -> { button.setEnabled(true); button.setText("Abrir"); say("", UiTheme.MUTED); });
+                ui(() -> { button.setEnabled(true); button.setText(R.string.open); say("", UiTheme.MUTED); });
             } catch (Exception error) {
-                ui(() -> { button.setEnabled(true); button.setText("Abrir");
-                    say("Não foi possível abrir " + app.label + "\n" + message(error)
-                        + "\nAlguns jogos recusam abrir em espaço virtual ou com o GameGuardian presente. O Virtual Lab não contorna essas proteções.",
-                        UiTheme.WARNING); });
+                ui(() -> { button.setEnabled(true); button.setText(R.string.open);
+                    say(G(R.string.open_failed, app.label, message(error)), UiTheme.WARNING); });
             }
         });
     }
@@ -265,10 +329,10 @@ final class VirtualSpacePanel extends LinearLayout {
     private void confirmRemove(VirtualSpace.App app) {
         if (busy) return;
         AlertDialog dialog = new AlertDialog.Builder(activity)
-            .setTitle("Remover " + app.label + " do espaço virtual?")
-            .setMessage("Os dados desse app dentro do espaço virtual serão apagados, como progresso, configurações e logins. O app instalado no celular não muda.")
-            .setPositiveButton("Remover", (d, w) -> remove(app))
-            .setNegativeButton("Cancelar", null)
+            .setTitle(G(R.string.remove_title, app.label))
+            .setMessage(R.string.remove_message)
+            .setPositiveButton(R.string.remove, (d, w) -> remove(app))
+            .setNegativeButton(R.string.cancel, null)
             .create();
         dialog.show(); UiTheme.dialog(dialog);
         Button positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
@@ -276,30 +340,30 @@ final class VirtualSpacePanel extends LinearLayout {
     }
 
     private void remove(VirtualSpace.App app) {
-        setBusy(true); progress.setVisibility(VISIBLE); say("Removendo " + app.label + "…", UiTheme.MUTED);
+        setBusy(true); progress.setVisibility(VISIBLE); say(G(R.string.removing, app.label), UiTheme.MUTED);
         worker.execute(() -> {
             try {
                 VirtualSpace.remove(app.packageName);
-                ui(() -> { say(app.label + " foi removido do espaço virtual.", UiTheme.SUCCESS); reloadList(); });
+                ui(() -> { say(G(R.string.removed, app.label), UiTheme.SUCCESS); reloadList(); });
             } catch (Exception error) {
                 ui(() -> { progress.setVisibility(GONE); setBusy(false);
-                    say("Não foi possível remover " + app.label + "\n" + message(error), UiTheme.DANGER); });
+                    say(G(R.string.remove_failed, app.label, message(error)), UiTheme.DANGER); });
             }
         });
     }
 
     private void render() {
         list.removeAllViews();
-        count.setText(apps.size() == 1 ? "1 app" : apps.size() + " apps");
+        count.setText(getResources().getQuantityString(R.plurals.app_count, apps.size(), apps.size()));
         boolean ggInside = false;
         for (VirtualSpace.App app : apps) if (app.gameGuardian) ggInside = true;
         if (apps.isEmpty()) {
             LinearLayout empty = card(list);
-            label(empty, "Nenhum app no espaço virtual", 20, UiTheme.TEXT, true).setPadding(0, 0, 0, dp(8));
-            label(empty, "Adicione o GameGuardian e o jogo que você quer usar com ele. Os dois precisam estar aqui dentro.", 14, UiTheme.MUTED, false);
+            label(empty, G(R.string.empty_title), 20, UiTheme.TEXT, true).setPadding(0, 0, 0, dp(8));
+            label(empty, G(R.string.empty_text), 14, UiTheme.MUTED, false);
         }
         if (ggOnPhone && !ggInside) {
-            Button addGg = new Button(activity); addGg.setText("Adicionar GameGuardian"); UiTheme.button(addGg, UiTheme.PRIMARY);
+            Button addGg = new Button(activity); addGg.setText(R.string.add_gameguardian); UiTheme.button(addGg, UiTheme.PRIMARY);
             addGg.setOnClickListener(v -> addGameGuardian());
             list.addView(addGg, margins(-1, 0, 14));
         }
@@ -340,17 +404,16 @@ final class VirtualSpacePanel extends LinearLayout {
         label(names, app.packageName, 13, UiTheme.MUTED, false).setPadding(0, dp(4), 0, 0);
         LinearLayout buttons = new LinearLayout(activity); buttons.setGravity(Gravity.CENTER_VERTICAL);
         if (app.playLicense) {
-            TextView warning = new TextView(activity); warning.setText(PLAY_LICENSE_NOTICE);
+            TextView warning = new TextView(activity); warning.setText(R.string.license_notice);
             UiTheme.text(warning, 14, UiTheme.WARNING, false);
             LinearLayout.LayoutParams warningLayout = new LinearLayout.LayoutParams(-1, -2); warningLayout.topMargin = dp(12);
             card.addView(warning, warningLayout);
         }
-        Button open = new Button(activity); open.setText("Abrir"); UiTheme.button(open, app.playLicense ? UiTheme.SECONDARY : UiTheme.PRIMARY);
-        open.setContentDescription("Abrir " + app.label + " no espaço virtual"
-            + (app.playLicense ? ". Atenção: usa a verificação de licença do Google Play e fecha no espaço virtual." : ""));
+        Button open = new Button(activity); open.setText(R.string.open); UiTheme.button(open, app.playLicense ? UiTheme.SECONDARY : UiTheme.PRIMARY);
+        open.setContentDescription(G(app.playLicense ? R.string.open_desc_license : R.string.open_desc, app.label));
         open.setOnClickListener(v -> open(app, open));
-        Button remove = new Button(activity); remove.setText("Remover"); UiTheme.button(remove, UiTheme.QUIET_DANGER);
-        remove.setContentDescription("Remover " + app.label + " do espaço virtual");
+        Button remove = new Button(activity); remove.setText(R.string.remove); UiTheme.button(remove, UiTheme.QUIET_DANGER);
+        remove.setContentDescription(G(R.string.remove_desc, app.label));
         remove.setOnClickListener(v -> confirmRemove(app));
         buttons.addView(open, new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout.LayoutParams removeLayout = new LinearLayout.LayoutParams(-2, -2); removeLayout.leftMargin = dp(8);
@@ -369,21 +432,21 @@ final class VirtualSpacePanel extends LinearLayout {
         if (!ggInside) { overlayCard.setVisibility(GONE); return; }
         overlayCard.setVisibility(VISIBLE);
         if (Settings.canDrawOverlays(activity)) {
-            label(overlayCard, "Sobreposição permitida ao Virtual Lab.", 13, UiTheme.SUCCESS, false);
+            label(overlayCard, G(R.string.overlay_allowed), 13, UiTheme.SUCCESS, false);
             return;
         }
-        label(overlayCard, "Permitir o botão do GameGuardian", 20, UiTheme.TEXT, true).setPadding(0, 0, 0, dp(8));
-        String text = "O GameGuardian roda dentro do Virtual Lab, então a permissão de sobrepor a outros apps precisa ser dada ao Virtual Lab. Toque abaixo e ative Virtual Lab.";
+        label(overlayCard, G(R.string.overlay_title), 20, UiTheme.TEXT, true).setPadding(0, 0, 0, dp(8));
+        String text = G(R.string.overlay_text);
         if ("xiaomi".equalsIgnoreCase(Build.MANUFACTURER))
-            text += "\nNa Xiaomi, ative também \"Exibir janelas pop-up\" nas permissões do Virtual Lab.";
+            text += "\n" + G(R.string.overlay_xiaomi);
         label(overlayCard, text, 14, UiTheme.MUTED, false).setPadding(0, 0, 0, dp(10));
-        Button allow = new Button(activity); allow.setText("Permitir sobreposição"); UiTheme.button(allow, UiTheme.PRIMARY);
+        Button allow = new Button(activity); allow.setText(R.string.overlay_allow); UiTheme.button(allow, UiTheme.PRIMARY);
         allow.setOnClickListener(v -> {
             try {
                 activity.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.parse("package:" + activity.getPackageName())));
             } catch (ActivityNotFoundException error) {
-                say("Abra Configurações > Apps > Virtual Lab e permita sobrepor a outros apps.", UiTheme.WARNING);
+                say(G(R.string.overlay_manual), UiTheme.WARNING);
             }
         });
         overlayCard.addView(allow, new LinearLayout.LayoutParams(-1, -2));

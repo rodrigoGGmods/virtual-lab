@@ -16,9 +16,11 @@ import top.niunaijun.blackbox.app.configuration.ClientConfiguration;
 public final class VirtualLabApplication extends Application {
     private static boolean engine;
     private static Throwable engineFailure;
+    private static Context app;
 
     @Override protected void attachBaseContext(Context base) {
         super.attachBaseContext(base);
+        app = this;
         String process = processName();
         String host = base.getPackageName();
         engine = process.equals(host) || process.equals(host + ":black") || process.matches(java.util.regex.Pattern.quote(host) + ":p\\d+");
@@ -47,6 +49,9 @@ public final class VirtualLabApplication extends Application {
             android.util.Log.e("VirtualLab", "Motor do espaço virtual não iniciou", error);
         }
     }
+
+    /** Localized text for code without a Context at hand (follows the phone language). */
+    static String text(int id, Object... args) { return app.getString(id, args); }
 
     /** Null when the engine started in this process, otherwise the reason it did not. */
     static Throwable engineFailure() { return engine ? engineFailure : new IllegalStateException("processo sem motor"); }

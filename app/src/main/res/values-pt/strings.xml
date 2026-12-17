@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fonte dos textos (pt-BR). As outras línguas são traduções destes textos. -->
+<resources>
+    <string name="tab_virtual_space">Espaço virtual</string>
+    <string name="tab_laboratory">Laboratório</string>
+    <string name="tab_diagnostics">Diagnóstico</string>
+    <string name="back_to_virtual_space">Voltar ao espaço virtual</string>
+    <string name="file_picker_unavailable">Seletor de arquivos indisponível.</string>
+
+    <string name="vs_title">Espaço virtual</string>
+    <string name="vs_intro">Apps adicionados aqui rodam juntos dentro do Virtual Lab. É assim que o GameGuardian consegue ver o jogo sem root.</string>
+    <string name="retry">Tentar novamente</string>
+    <string name="add_app">Adicionar app</string>
+    <string name="add_app_desc">Adicionar um app instalado ao espaço virtual</string>
+    <string name="apk_file">Arquivo APK</string>
+    <string name="apk_file_desc">Adicionar um arquivo APK ao espaço virtual</string>
+    <string name="vs_list_title">No espaço virtual</string>
+    <string name="before_use_title">Antes de usar</string>
+    <string name="before_use_text">Jogos que detectam espaço virtual ou o GameGuardian podem se recusar a abrir. O Virtual Lab não esconde root nem contorna anti-cheat. Teste cada jogo.</string>
+    <string name="tools">Ferramentas</string>
+    <string name="lab_and_diagnostics">Laboratório e diagnóstico</string>
+
+    <string name="license_notice">Usa a verificação de licença do Google Play e fecha no espaço virtual.</string>
+    <string name="license_dialog_title_named">%1$s fecha no espaço virtual</string>
+    <string name="license_dialog_title">Este app fecha no espaço virtual</string>
+    <string name="license_dialog_message">Este app usa a verificação de licença do Google Play. No espaço virtual essa verificação não passa, então ele mostra uma tela de licença e fecha. O Virtual Lab não contorna essa proteção.\n\nAdicione só se quiser testar mesmo assim.</string>
+    <string name="add_anyway">Adicionar mesmo assim</string>
+    <string name="cancel">Cancelar</string>
+
+    <string name="preparing">Preparando o espaço virtual…</string>
+    <string name="updating">Atualizando…</string>
+    <string name="engine_not_started">O espaço virtual não iniciou\n%1$s</string>
+    <string name="reading_file">Lendo o arquivo…</string>
+    <string name="file_unavailable">Arquivo indisponível.</string>
+    <string name="not_added_named">%1$s não foi adicionado.</string>
+    <string name="not_added_file">O arquivo não foi adicionado.</string>
+    <string name="add_file_failed">Não foi possível adicionar o arquivo\n%1$s</string>
+    <string name="adding_named">Adicionando %1$s ao espaço virtual…</string>
+    <string name="adding_file">Adicionando arquivo ao espaço virtual…</string>
+    <string name="added_named">%1$s foi adicionado ao espaço virtual.</string>
+    <string name="add_failed_named">Não foi possível adicionar %1$s\n%2$s</string>
+    <string name="opening">Abrindo…</string>
+    <string name="open">Abrir</string>
+    <string name="open_failed">Não foi possível abrir %1$s\n%2$s\nAlguns jogos recusam abrir em espaço virtual ou com o GameGuardian presente. O Virtual Lab não contorna essas proteções.</string>
+    <string name="remove_title">Remover %1$s do espaço virtual?</string>
+    <string name="remove_message">Os dados desse app dentro do espaço virtual serão apagados, como progresso, configurações e logins. O app instalado no celular não muda.</string>
+    <string name="remove">Remover</string>
+    <string name="removing">Removendo %1$s…</string>
+    <string name="removed">%1$s foi removido do espaço virtual.</string>
+    <string name="remove_failed">Não foi possível remover %1$s\n%2$s</string>
+    <plurals name="app_count">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <string name="empty_title">Nenhum app no espaço virtual</string>
+    <string name="empty_text">Adicione o GameGuardian e o jogo que você quer usar com ele. Os dois precisam estar aqui dentro.</string>
+    <string name="add_gameguardian">Adicionar GameGuardian</string>
+    <string name="open_desc">Abrir %1$s no espaço virtual</string>
+    <string name="open_desc_license">Abrir %1$s no espaço virtual. Atenção: usa a verificação de licença do Google Play e fecha no espaço virtual.</string>
+    <string name="remove_desc">Remover %1$s do espaço virtual</string>
+    <string name="overlay_allowed">Sobreposição permitida ao Virtual Lab.</string>
+    <string name="overlay_title">Permitir o botão do GameGuardian</string>
+    <string name="overlay_text">O GameGuardian roda dentro do Virtual Lab, então a permissão de sobrepor a outros apps precisa ser dada ao Virtual Lab. Toque abaixo e ative Virtual Lab.</string>
+    <string name="overlay_xiaomi">Na Xiaomi, ative também \"Exibir janelas pop-up\" nas permissões do Virtual Lab.</string>
+    <string name="overlay_allow">Permitir sobreposição</string>
+    <string name="overlay_manual">Abra Configurações > Apps > Virtual Lab e permita sobrepor a outros apps.</string>
+
+    <string name="picker_title_virtual">Adicionar app</string>
+    <string name="picker_title_library">Do celular</string>
+    <string name="close">Fechar</string>
+    <string name="picker_intro_virtual">Escolha um app instalado. No espaço virtual ele terá dados próprios; o app do celular continua como está.</string>
+    <string name="picker_intro_library">Escolha um aplicativo com tela inicial. O Android pode limitar quais apps aparecem aqui.</string>
+    <string name="picker_search_hint">Buscar nome ou pacote</string>
+    <string name="picker_search_desc">Buscar aplicativos instalados por nome ou pacote</string>
+    <string name="picker_loading_apps">Carregando aplicativos…</string>
+    <string name="picker_loading">Carregando…</string>
+    <string name="picker_failed">Não foi possível ler a lista.</string>
+    <string name="picker_failed_detail">Feche e tente novamente. A biblioteca atual permanece intacta.</string>
+    <plurals name="picker_count">
+        <item quantity="one">%d aplicativo</item>
+        <item quantity="other">%d aplicativos</item>
+    </plurals>
+    <string name="picker_empty">Nenhum aplicativo disponível nesta lista.</string>
+    <string name="picker_no_match">Nenhum aplicativo encontrado. Tente outro nome ou pacote.</string>
+    <string name="picker_version">Versão %1$s</string>
+    <string name="picker_split">Conjunto de APKs · %1$d partes</string>
+    <string name="picker_single">APK único</string>
+    <string name="picker_already">Já está no espaço virtual</string>
+    <string name="picker_added">Adicionado</string>
+    <string name="picker_add_space">Adicionar ao espaço</string>
+    <string name="picker_add">Adicionar</string>
+    <string name="picker_add_library_desc">Adicionar %1$s à biblioteca</string>
+    <string name="picker_add_space_desc">Adicionar %1$s ao espaço virtual</string>
+    <string name="picker_add_space_desc_license">Adicionar %1$s ao espaço virtual. Atenção: fecha no espaço virtual.</string>
+
+    <string name="err_engine">O motor do espaço virtual não iniciou: %1$s</string>
+    <string name="err_service_timeout">O serviço do espaço virtual não respondeu em 15 s.</string>
+    <string name="err_not_apk">O arquivo não é um APK que o Android consiga ler.</string>
+    <string name="err_install_no_answer">O espaço virtual não respondeu à instalação.</string>
+    <string name="err_install_refused">Instalação recusada pelo espaço virtual.</string>
+    <string name="err_install_not_registered">O espaço virtual informou sucesso, mas não registrou o app.</string>
+    <string name="err_no_launcher">O espaço virtual não encontrou uma tela inicial para abrir este app.</string>
+    <string name="update_label">Atualização</string>
+    <string name="update_title">Nova versão disponível</string>
+    <string name="update_text">A versão %1$s já está no GitHub. Você está usando a %2$s. Baixe o APK e instale por cima: seus apps e dados no espaço virtual continuam.</string>
+    <string name="update_download">Baixar no GitHub</string>
+    <string name="update_not_now">Agora não</string>
+    <string name="update_download_desc">Baixar a versão %1$s no GitHub. Abre o navegador.</string>
+    <string name="update_hide_desc">Ocultar o aviso da versão %1$s</string>
+    <string name="update_browser_failed">Não foi possível abrir o navegador. Acesse github.com/rodrigoGGmods/virtual-lab/releases.</string>
+    <string name="support_channel">Apoie o canal no YouTube</string>
+    <string name="support_channel_desc">Apoie o canal @rodrigogg3019 no YouTube. Abre o YouTube.</string>
+    <string name="support_failed">Não foi possível abrir o link. Acesse youtube.com/@rodrigogg3019.</string>
+</resources>

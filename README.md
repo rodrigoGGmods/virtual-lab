@@ -1,10 +1,43 @@
-# Virtual Lab 0.15.0
+# Virtual Lab
 
 App Android sem root com um espaço virtual. Os apps adicionados, como o GameGuardian e o jogo, rodam juntos dentro do Virtual Lab com o mesmo UID, e é assim que o GameGuardian consegue ler a memória do jogo.
 
 O motor é o NewBlackbox com patch (`motor/LEIAME.md`). O app usa `targetSdk 28` de propósito, porque é a condição para o daemon do GameGuardian subir. Detalhes e prova: `documentacao/ESPACO_VIRTUAL.md`.
 
 O app não esconde root e não contorna anti-cheat nem Play Integrity. O laboratório antigo (catálogo e carregador da fixture) fica em Ferramentas.
+
+## Baixar
+
+A última versão fica em [Releases](https://github.com/rodrigoGGmods/virtual-lab/releases/latest). Baixe o APK e instale. Para atualizar, instale o APK novo por cima: os apps e dados do espaço virtual continuam (mesma assinatura).
+
+O app avisa quando há versão nova: ao abrir, consulta a última Release pública no máximo a cada 6 horas, sem token e sem enviar dados do aparelho.
+
+## Idiomas
+
+A interface segue o idioma do celular: inglês (também usado para idiomas não suportados), espanhol, hindi e português. No Android 13 ou mais novo também dá para escolher em Configurações > Apps > Virtual Lab > Idioma.
+
+- Textos: `app/src/main/res/values*/strings.xml`. O pt-BR (`values-pt`) é a fonte e o `values/` é inglês.
+- As telas "Laboratório" e "Diagnóstico" ainda estão só em português.
+- O hindi foi traduzido sem revisão de falante nativo.
+
+## Lançar uma versão nova
+
+1. Em `app/build.gradle`, aumente `versionCode` e `versionName`, por exemplo 0.16.0 → 0.16.1.
+2. Compile com a mesma chave de teste (`local-signing`, que nunca vai para o git):
+
+   ```bash
+   ./gradlew --offline --no-daemon :app:assembleRelease
+   ```
+
+3. Faça commit e push.
+4. Publique a Release. A tag precisa ser `v` + a `versionName`, e o anexo precisa ser um `.apk`:
+
+   ```bash
+   cp app/build/outputs/apk/release/app-release.apk entregas/virtual-lab-X.Y.Z.apk
+   gh release create vX.Y.Z entregas/virtual-lab-X.Y.Z.apk --title "Virtual Lab X.Y.Z" --notes "O que mudou"
+   ```
+
+5. Quem tem uma versão anterior passa a ver o cartão "Nova versão disponível" ao abrir o app. Rascunhos e pré-lançamentos não geram aviso.
 
 ## Build
 

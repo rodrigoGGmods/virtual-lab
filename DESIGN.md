@@ -249,3 +249,98 @@ Contexto: apps protegidos pela verificação de licença do Google Play (detecta
 - Não mostrar o aviso sem detecção confirmada nem trocar o aviso por veredicto de sucesso.
 
 Revisão por captura obrigatória: seletor com item protegido, diálogo (fonte 1.0 e 1.5), cartão protegido e TalkBack lendo o botão Abrir com o aviso.
+
+### Atualização, apoio ao canal e idiomas (17/12/2026)
+
+Decisões do usuário: o projeto fica público no GitHub (`rodrigoGGmods/virtual-lab`), o app avisa quando há versão nova, ganha um botão discreto de apoio ao canal do YouTube e passa a seguir o idioma do celular (inglês, espanhol, hindi e português). Nenhuma cor nova. Esta seção acrescenta um único tipo de botão aos tokens.
+
+#### Novo tipo de botão: QUIET (neutro discreto)
+
+`UiTheme.QUIET = 5`: mesmas dimensões e padding de `UiTheme.button` (altura mínima 52dp, texto em frase, `sans-serif-medium`), fundo transparente, texto MUTED, ripple padrão `0x2266D3F5`, sem contorno. Desabilitado: texto MUTED com fundo SURFACE_RAISED (padrão atual). Usado só para ações de baixa prioridade não destrutivas (“Agora não”, apoio ao canal). Não usar TAB nem QUIET_DANGER para isso.
+
+#### 1. Aviso de nova versão
+
+**Comportamento**
+- Consulta em segundo plano `GET https://api.github.com/repos/rodrigoGGmods/virtual-lab/releases/latest` (sem token) ao abrir o app (`onCreate`), no máximo uma vez a cada 6 horas; reutilizar o último resultado guardado dentro desse intervalo. Timeout de 8 s.
+- Versão publicada = `tag_name` sem o “v” inicial; comparar número a número (0.15.10 > 0.15.9). Mostrar o aviso só se: a versão publicada for maior que a `versionName` instalada, a Release não for rascunho nem pré-lançamento e tiver ao menos um asset `.apk`.
+- Sem rede, timeout, limite da API (403/429), JSON inválido ou versão igual/menor: **não mostrar nada** — nem erro, nem toast, nem “verificando”.
+- Enquanto consulta: nada visível. O resultado só aparece quando concluído.
+- O aviso mostrado não depende de rede depois; se a consulta seguinte falhar, o último resultado válido (dentro de 6 h) continua valendo.
+
+**Posição**: somente na tela “Espaço virtual”, como cartão logo **depois do cartão de sobreposição e antes do rótulo “No espaço virtual”** (entre os itens 5 e 6 da estrutura). Ele aparece abaixo das ações principais, então nunca empurra “Adicionar app” nem fica no lugar de um toque em andamento. Não aparece em Laboratório/Diagnóstico. O selo de versão do cabeçalho não muda (continua só “0.15.2”, cinza, sem ponto, sem cor, vindo de `versionName`).
+
+**Cartão** (helper `card()` atual: SURFACE, raio 18, padding 16/14, margens 4/14):
+1. Rótulo 13sp ACCENT, normal, sem título acessível: “Atualização”.
+2. Título 16sp TEXT medium, `accessibilityHeading`, 2dp abaixo do rótulo: “Nova versão disponível”.
+3. Texto 14sp MUTED, 6dp abaixo: “A versão {nova} já está no GitHub. Você está usando a {atual}. Baixe o APK e instale por cima: seus apps e dados no espaço virtual continuam.”
+4. Linha de botões (12dp acima), mesmo padrão de Abrir/Remover: **Baixar no GitHub** (SECONDARY, peso 1) + **Agora não** (QUIET, largura do conteúdo, 8dp à esquerda). Com fontScale > 1,25, empilhar: Baixar em largura total e Agora não em largura total 4dp abaixo.
+- “Baixar no GitHub” abre o `html_url` da Release com `ACTION_VIEW` (navegador do sistema). Não baixa nem instala nada pelo app. O cartão continua visível depois do toque (o usuário pode voltar sem ter baixado).
+- Se não houver navegador (`ActivityNotFoundException`): linha 13sp WARNING, selecionável, 8dp abaixo dos botões, dentro do cartão: “Não foi possível abrir o navegador. Acesse github.com/rodrigoGGmods/virtual-lab/releases.”
+- “Agora não” esconde o cartão e grava a versão dispensada; o cartão só volta quando surgir uma Release **maior** que a dispensada. Sem confirmação.
+- contentDescription: Baixar “Baixar a versão {nova} no GitHub. Abre o navegador.”; Agora não “Ocultar o aviso da versão {nova}”.
+- Acessibilidade: o cartão **não** é região viva (não interromper o TalkBack na abertura); fica encontrável pelo título. Números de versão nunca são traduzidos nem localizados.
+
+**Não fazer**: não bloquear o uso (sem diálogo, sem tela cheia, sem botão desabilitado), não baixar/instalar sozinho, não usar notificação, toast, badge vermelho ou ponto no selo de versão, não repetir o aviso de uma versão dispensada, não mostrar notas da Release em Markdown, não dizer “obrigatório”/“desatualizado”, não mostrar falha de consulta. A frase “seus apps e dados… continuam” só vale enquanto as Releases forem assinadas com a mesma chave; se a chave mudar, o texto precisa ser revisto antes.
+
+#### 2. Botão “Apoie o canal no YouTube”
+
+- Posição: último elemento da tela “Espaço virtual”, abaixo de **Laboratório e diagnóstico**, 16dp acima, 8dp abaixo (o padding inferior de 24dp do conteúdo continua). Centralizado horizontalmente, largura do conteúdo.
+- Componente: botão QUIET, texto 14sp MUTED (sobrescrever os 15sp padrão), sem ícone, sem logo, sem vermelho do YouTube.
+- Texto: “Apoie o canal no YouTube”. contentDescription: “Apoie o canal @rodrigogg3019 no YouTube. Abre o YouTube.”
+- Ação: `ACTION_VIEW` com `https://www.youtube.com/@rodrigogg3019` (o Android escolhe o app do YouTube ou o navegador). Sem `setPackage` forçado.
+- Falha (`ActivityNotFoundException`): texto 13sp MUTED, selecionável, centralizado, 4dp abaixo do botão: “Não foi possível abrir o link. Acesse youtube.com/@rodrigogg3019.” Não usar a linha de estado do topo (fica fora da vista).
+- Não fazer: sem pop-up, diálogo ou lembrete pedindo apoio; sem repetir em outras telas, no cartão de atualização ou em diálogos; sem contador de inscritos; sem logo/ícone de marca de terceiros copiado; sem PRIMARY/SECONDARY; sem “Inscreva-se” ou urgência. Não aparece em Laboratório/Diagnóstico.
+
+#### 3. Idiomas
+
+**Regra de idioma**: a interface segue o idioma do celular. Suportados: português (`values-pt`, usa os textos pt-BR também em pt-PT), espanhol (`values-es`), hindi (`values-hi`); qualquer outro idioma usa inglês, que é o `values/` padrão. Não criar seletor de idioma na interface. Enquanto não houver idioma da direita para a esquerda suportado, usar `android:supportsRtl="false"` (hoje está `true`: num celular em árabe o layout espelharia com texto em inglês).
+
+**Fonte dos textos**: as especificações deste DESIGN.md continuam escritas em pt-BR e são a fonte. Cada texto vira um recurso em `strings.xml`; en/es/hi são traduções dessa fonte. Ao mudar um texto aqui, atualizar as quatro línguas na mesma entrega. Todos os textos visíveis, contentDescriptions e diálogos são traduzidos, inclusive Laboratório/Diagnóstico. Mensagens cruas do motor, logcat e o conteúdo técnico dos relatórios salvos não são traduzidos.
+
+**Regras de layout e tipografia**
+- Nunca truncar: sem `ellipsize`/`singleLine` em texto de interface; a única exceção continua sendo a mensagem do motor (6 linhas + “Ver detalhes”). Botões aceitam até 2 linhas e altura adaptável.
+- Pares de botões lado a lado (Adicionar app/Arquivo APK, Abrir/Remover, Baixar/Agora não) mantêm a regra atual de empilhar com fontScale > 1,25. Textos de botão traduzidos devem caber em ~22 caracteres; se uma tradução quebrar em 3 linhas a 1,0, encurtar a tradução, não diminuir a fonte.
+- Sem maiúsculas forçadas: nada de `setAllCaps(true)`/`toUpperCase()` em tempo de execução. O rótulo “ESPAÇO VIRTUAL” da tela de erro vira recurso já escrito em maiúsculas por idioma (en “VIRTUAL SPACE”, es “ESPACIO VIRTUAL”, hi “वर्चुअल स्पेस” — o hindi não tem maiúsculas).
+- Hindi: fonte do sistema (`sans-serif` → Noto Sans Devanagari por fallback), mesmos tamanhos, nunca menores. Não desligar `setFallbackLineSpacing` (padrão ligado com targetSdk 28). Como `UiTheme.text` usa `includeFontPadding(false)`, conferir na captura se matras e conjuntos são cortados; se forem, usar `includeFontPadding(true)` quando o idioma for hindi.
+- Frases com nome ou número: recurso com marcadores posicionais (`%1$s`, `%2$s`), nunca concatenar pedaços (a ordem muda: hindi coloca o verbo no fim). Contagem “N apps” com `getQuantityString` (plurals).
+- Numerais: algarismos 0–9 em todas as línguas, inclusive hindi. Versões (`0.15.2`) e endereços (github.com/…, youtube.com/@…) são literais, nunca formatados por locale.
+- Datas (se algum dia aparecerem): `DateFormat` do sistema com o locale atual; nunca `dd/MM/yyyy` fixo.
+- Não traduzir: Virtual Lab, GameGuardian, Google Play, GitHub, YouTube, APK, root, anti-cheat, Xiaomi, nomes de pacote. Nomes de configurações do sistema (ex.: “Exibir janelas pop-up” da Xiaomi) devem usar o rótulo que o próprio sistema mostra naquele idioma; conferir no aparelho.
+- Espanhol neutro latino-americano, tratamento “tú”, verbo “agregar”. Inglês simples, sem gírias. Hindi coloquial com termos de tecnologia em transliteração (ऐप, वर्शन, डाउनलोड).
+
+**Glossário**: espaço virtual = virtual space / espacio virtual / वर्चुअल स्पेस; adicionar = add / agregar / जोड़ें; app = app / app / ऐप; versão = version / versión / वर्शन; sobreposição = display over other apps / mostrar sobre otras apps / दूसरे ऐप के ऊपर दिखाएँ.
+
+**Traduções de referência** (hindi: *a revisar por falante nativo* antes de publicar como definitivo)
+
+| Chave / texto pt-BR | en | es | hi (a revisar) |
+|---|---|---|---|
+| Espaço virtual | Virtual space | Espacio virtual | वर्चुअल स्पेस |
+| Apps adicionados aqui rodam juntos dentro do Virtual Lab. É assim que o GameGuardian consegue ver o jogo sem root. | Apps added here run together inside Virtual Lab. That's how GameGuardian can see the game without root. | Las apps que agregas aquí se ejecutan juntas dentro de Virtual Lab. Así GameGuardian puede ver el juego sin root. | यहाँ जोड़े गए ऐप Virtual Lab के अंदर एक साथ चलते हैं। इसी तरह GameGuardian बिना रूट के गेम को देख पाता है। |
+| Adicionar app | Add app | Agregar app | ऐप जोड़ें |
+| Arquivo APK | APK file | Archivo APK | APK फ़ाइल |
+| No espaço virtual | In the virtual space | En el espacio virtual | वर्चुअल स्पेस में |
+| 1 app / %d apps | 1 app / %d apps | 1 app / %d apps | 1 ऐप / %d ऐप |
+| Abrir | Open | Abrir | खोलें |
+| Abrindo… | Opening… | Abriendo… | खुल रहा है… |
+| Remover | Remove | Quitar | हटाएँ |
+| Usa a verificação de licença do Google Play e fecha no espaço virtual. | Uses Google Play license verification and closes in the virtual space. | Usa la verificación de licencias de Google Play y se cierra en el espacio virtual. | Google Play लाइसेंस जाँच का इस्तेमाल करता है और वर्चुअल स्पेस में बंद हो जाता है। |
+| %1$s fecha no espaço virtual | %1$s closes in the virtual space | %1$s se cierra en el espacio virtual | %1$s वर्चुअल स्पेस में बंद हो जाता है |
+| Este app fecha no espaço virtual | This app closes in the virtual space | Esta app se cierra en el espacio virtual | यह ऐप वर्चुअल स्पेस में बंद हो जाता है |
+| Este app usa a verificação de licença do Google Play. No espaço virtual essa verificação não passa, então ele mostra uma tela de licença e fecha. O Virtual Lab não contorna essa proteção.\n\nAdicione só se quiser testar mesmo assim. | This app uses Google Play license verification. In the virtual space this check doesn't pass, so it shows a license screen and closes. Virtual Lab doesn't bypass this protection.\n\nAdd it only if you want to test it anyway. | Esta app usa la verificación de licencias de Google Play. En el espacio virtual esta verificación no pasa, así que muestra una pantalla de licencia y se cierra. Virtual Lab no evade esta protección.\n\nAgrégala solo si quieres probarla de todos modos. | यह ऐप Google Play लाइसेंस जाँच का इस्तेमाल करता है। वर्चुअल स्पेस में यह जाँच पास नहीं होती, इसलिए यह लाइसेंस स्क्रीन दिखाकर बंद हो जाता है। Virtual Lab इस सुरक्षा को बायपास नहीं करता।\n\nइसे सिर्फ़ तभी जोड़ें जब आप फिर भी टेस्ट करना चाहें। |
+| Adicionar mesmo assim | Add anyway | Agregar de todos modos | फिर भी जोड़ें |
+| Cancelar | Cancel | Cancelar | रद्द करें |
+| Atualização | Update | Actualización | अपडेट |
+| Nova versão disponível | New version available | Nueva versión disponible | नया वर्शन उपलब्ध है |
+| A versão %1$s já está no GitHub. Você está usando a %2$s. Baixe o APK e instale por cima: seus apps e dados no espaço virtual continuam. | Version %1$s is available on GitHub. You're using %2$s. Download the APK and install it over this one: your apps and data in the virtual space stay. | La versión %1$s ya está en GitHub. Estás usando la %2$s. Descarga el APK e instálalo encima: tus apps y datos del espacio virtual se conservan. | वर्शन %1$s GitHub पर उपलब्ध है। आप %2$s इस्तेमाल कर रहे हैं। APK डाउनलोड करें और इसी के ऊपर इंस्टॉल करें: वर्चुअल स्पेस में आपके ऐप और डेटा बने रहेंगे। |
+| Baixar no GitHub | Download on GitHub | Descargar en GitHub | GitHub से डाउनलोड करें |
+| Agora não | Not now | Ahora no | अभी नहीं |
+| Baixar a versão %1$s no GitHub. Abre o navegador. (descrição) | Download version %1$s on GitHub. Opens the browser. | Descargar la versión %1$s en GitHub. Abre el navegador. | GitHub से वर्शन %1$s डाउनलोड करें। ब्राउज़र खुलेगा। |
+| Ocultar o aviso da versão %1$s (descrição) | Hide the notice for version %1$s | Ocultar el aviso de la versión %1$s | वर्शन %1$s की सूचना छिपाएँ |
+| Não foi possível abrir o navegador. Acesse github.com/rodrigoGGmods/virtual-lab/releases. | Couldn't open the browser. Go to github.com/rodrigoGGmods/virtual-lab/releases. | No se pudo abrir el navegador. Visita github.com/rodrigoGGmods/virtual-lab/releases. | ब्राउज़र नहीं खुल सका। github.com/rodrigoGGmods/virtual-lab/releases पर जाएँ। |
+| Apoie o canal no YouTube | Support the channel on YouTube | Apoya el canal en YouTube | YouTube पर चैनल को सपोर्ट करें |
+| Apoie o canal @rodrigogg3019 no YouTube. Abre o YouTube. (descrição) | Support the @rodrigogg3019 channel on YouTube. Opens YouTube. | Apoya el canal @rodrigogg3019 en YouTube. Abre YouTube. | YouTube पर @rodrigogg3019 चैनल को सपोर्ट करें। YouTube खुलेगा। |
+| Não foi possível abrir o link. Acesse youtube.com/@rodrigogg3019. | Couldn't open the link. Go to youtube.com/@rodrigogg3019. | No se pudo abrir el enlace. Visita youtube.com/@rodrigogg3019. | लिंक नहीं खुल सका। youtube.com/@rodrigogg3019 पर जाएँ। |
+
+Os demais textos já especificados neste arquivo são traduzidos pelo implementador seguindo o glossário e estas regras; os de hindi ficam marcados como a revisar.
+
+**Revisão por captura obrigatória**: cartão de atualização (1,0 e 1,5), botão do YouTube no fim da tela, e a tela “Espaço virtual” + diálogo de licença em en, es e hi (hindi a 1,0 e 1,5, conferindo corte de matras), além de TalkBack lendo os botões do cartão de atualização.

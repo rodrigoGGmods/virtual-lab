@@ -78,7 +78,7 @@ final class VirtualSpace {
      */
     static IBPackageManagerService service() throws Exception {
         Throwable failure = VirtualLabApplication.engineFailure();
-        if (failure != null) throw new IllegalStateException("O motor do espaço virtual não iniciou: " + failure, failure);
+        if (failure != null) throw new IllegalStateException(VirtualLabApplication.text(R.string.err_engine, String.valueOf(failure)), failure);
         long deadline = System.currentTimeMillis() + SERVICE_WAIT_MS;
         IBPackageManagerService service = BlackBoxCore.getBPackageManager().getService();
         while ((service == null || !service.asBinder().isBinderAlive()) && System.currentTimeMillis() < deadline) {
@@ -86,7 +86,7 @@ final class VirtualSpace {
             service = BlackBoxCore.getBPackageManager().getService();
         }
         if (service == null || !service.asBinder().isBinderAlive())
-            throw new IllegalStateException("O serviço do espaço virtual não respondeu em 15 s.");
+            throw new IllegalStateException(VirtualLabApplication.text(R.string.err_service_timeout));
         return service;
     }
 
@@ -140,23 +140,23 @@ final class VirtualSpace {
     /** Adds an APK file; the engine keeps its own copy. */
     static String addFile(Context context, File apk) throws Exception {
         PackageInfo archive = context.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
-        if (archive == null) throw new IllegalArgumentException("O arquivo não é um APK que o Android consiga ler.");
+        if (archive == null) throw new IllegalArgumentException(VirtualLabApplication.text(R.string.err_not_apk));
         IBPackageManagerService service = service();
         check(BlackBoxCore.get().installPackageAsUser(apk, USER), archive.packageName, service);
         return archive.packageName;
     }
 
     private static void check(InstallResult result, String packageName, IBPackageManagerService service) throws Exception {
-        if (result == null) throw new IllegalStateException("O espaço virtual não respondeu à instalação.");
-        if (!result.success) throw new IllegalStateException(result.msg == null ? "Instalação recusada pelo espaço virtual." : result.msg);
+        if (result == null) throw new IllegalStateException(VirtualLabApplication.text(R.string.err_install_no_answer));
+        if (!result.success) throw new IllegalStateException(result.msg == null ? VirtualLabApplication.text(R.string.err_install_refused) : result.msg);
         if (!service.isInstalled(packageName, USER))
-            throw new IllegalStateException("O espaço virtual informou sucesso, mas não registrou o app.");
+            throw new IllegalStateException(VirtualLabApplication.text(R.string.err_install_not_registered));
     }
 
     static void launch(String packageName) throws Exception {
         service();
         if (!BlackBoxCore.get().launchApk(packageName, USER))
-            throw new IllegalStateException("O espaço virtual não encontrou uma tela inicial para abrir este app.");
+            throw new IllegalStateException(VirtualLabApplication.text(R.string.err_no_launcher));
     }
 
     static void remove(String packageName) throws Exception {

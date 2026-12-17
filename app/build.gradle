@@ -10,8 +10,8 @@ android {
         // The virtual-space host must target API 28: from API 29 SELinux denies executing files from the
         // app data folder (W^X), which GameGuardian needs for its daemon. See documentacao/ESPACO_VIRTUAL.md.
         targetSdk 28
-        versionCode 18
-        versionName '0.15.2'
+        versionCode 19
+        versionName '0.16.0'
         testInstrumentationRunner 'br.com.virtuallab.CatalogChecks'
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
@@ -43,6 +43,12 @@ android {
         }
     }
     packaging { jniLibs { useLegacyPackaging = true } }
+    // Interface languages: English (default for unsupported languages), Spanish, Hindi, Portuguese.
+    // The phone language picks one automatically; Android 13+ also lists them under the app's language setting.
+    androidResources {
+        localeFilters += ['en', 'es', 'hi', 'pt']
+        generateLocaleConfig = true
+    }
     // Distributed as an APK, not through Google Play: targetSdk 28 is required by the virtual space.
     lint { disable 'ExpiredTargetSdkVersion' }
 }

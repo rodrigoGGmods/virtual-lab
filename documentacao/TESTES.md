@@ -25,3 +25,7 @@
   - Fonte 1.5: o cartão ficou legível, sem corte.
   - TalkBack (rótulo do botão Abrir): "Abrir Teste licença Play no espaço virtual. Atenção: usa a verificação de licença do Google Play e fecha no espaço virtual."
   - O APK de teste foi removido do emulador depois.
+- **Idiomas e apoio, Virtual Lab 0.16.0, emulador Android 15 (17/12/2026):**
+  - Com `cmd locale set-app-locales`, a tela inicial apareceu em en, es e hi. No hindi não houve corte de matras.
+  - O botão "Apoie o canal no YouTube" abriu o link no navegador (o emulador não tem o app do YouTube).
+  - CatalogChecks: PASSED 25 checks.

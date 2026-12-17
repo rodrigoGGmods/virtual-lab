@@ -29,7 +29,7 @@ final class UiTheme {
     static final int SUCCESS = Color.rgb(156, 230, 195);
     static final int WARNING = Color.rgb(239, 207, 148);
     static final int DANGER = Color.rgb(255, 177, 182);
-    static final int PRIMARY = 1, SECONDARY = 2, QUIET_DANGER = 3, TAB = 4;
+    static final int PRIMARY = 1, SECONDARY = 2, QUIET_DANGER = 3, TAB = 4, QUIET = 5;
 
     private UiTheme() { }
     static int dp(Context context, int value) {
@@ -56,8 +56,8 @@ final class UiTheme {
         view.setMinHeight(dp(context, 52)); view.setMinimumHeight(dp(context, 52));
         view.setPadding(dp(context, 16), dp(context, 12), dp(context, 16), dp(context, 12));
         view.setStateListAnimator(null); view.setBackgroundTintList(null);
-        int normal = kind == PRIMARY ? ACCENT : kind == QUIET_DANGER ? Color.TRANSPARENT : SURFACE_RAISED;
-        int foreground = kind == PRIMARY ? ACCENT_INK : kind == QUIET_DANGER ? DANGER : TEXT;
+        int normal = kind == PRIMARY ? ACCENT : kind == QUIET_DANGER || kind == QUIET ? Color.TRANSPARENT : SURFACE_RAISED;
+        int foreground = kind == PRIMARY ? ACCENT_INK : kind == QUIET_DANGER ? DANGER : kind == QUIET ? MUTED : TEXT;
         StateListDrawable backgrounds = new StateListDrawable();
         backgrounds.addState(new int[]{-android.R.attr.state_enabled}, shape(context, SURFACE_RAISED, 13, false));
         if (kind == TAB) backgrounds.addState(new int[]{android.R.attr.state_selected}, shape(context, SURFACE_RAISED, 11, false));

@@ -49,7 +49,7 @@ public final class MainActivity extends Activity {
         TextView brandName = new TextView(this); brandName.setText("Virtual Lab");
         UiTheme.text(brandName, 20, UiTheme.TEXT, true);
         brand.addView(brandName, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView version = new TextView(this); version.setText("0.15.2");
+        TextView version = new TextView(this); version.setText(UpdateChecker.installedVersion(this));
         UiTheme.text(version, 12, UiTheme.MUTED, false);
         version.setPadding(dp(10), dp(6), dp(10), dp(6));
         version.setBackground(UiTheme.shape(this, UiTheme.SURFACE, 8, false)); brand.addView(version);
@@ -70,9 +70,9 @@ public final class MainActivity extends Activity {
             toolsNavigation = navigationViewport;
         } else { root.addView(navigation, navLayout); toolsNavigation = navigation; }
         toolsNavigation.setVisibility(View.GONE);
-        Button libraryTab = new Button(this); libraryTab.setText("Espaço virtual");
-        Button laboratoryTab = new Button(this); laboratoryTab.setText("Laboratório");
-        Button diagnosticsTab = new Button(this); diagnosticsTab.setText("Diagnóstico");
+        Button libraryTab = new Button(this); libraryTab.setText(R.string.tab_virtual_space);
+        Button laboratoryTab = new Button(this); laboratoryTab.setText(R.string.tab_laboratory);
+        Button diagnosticsTab = new Button(this); diagnosticsTab.setText(R.string.tab_diagnostics);
         UiTheme.button(libraryTab, UiTheme.TAB); UiTheme.button(laboratoryTab, UiTheme.TAB); UiTheme.button(diagnosticsTab, UiTheme.TAB);
         libraryTab.setTextSize(14); laboratoryTab.setTextSize(14); diagnosticsTab.setTextSize(14);
         for (Button tab : new Button[]{libraryTab, laboratoryTab, diagnosticsTab}) {
@@ -88,14 +88,14 @@ public final class MainActivity extends Activity {
             Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             picker.setType("*/*"); picker.addCategory(Intent.CATEGORY_OPENABLE);
             try { startActivityForResult(picker, VIRTUAL_APK); }
-            catch (ActivityNotFoundException error) { showError("Seletor de arquivos indisponível."); }
+            catch (ActivityNotFoundException error) { showError(getString(R.string.file_picker_unavailable)); }
         }, () -> showTools(scroll, laboratoryTab, diagnosticsTab, libraryTab));
         LinearLayout diagnosticContent = new LinearLayout(this);
         diagnosticContent.setOrientation(LinearLayout.VERTICAL); diagnosticContent.setVisibility(View.GONE);
         laboratoryPanel = new LaboratoryPanel(this); laboratoryPanel.setVisibility(View.GONE);
         content.addView(virtualPanel); content.addView(laboratoryPanel); content.addView(diagnosticContent);
         this.diagnosticContent = diagnosticContent;
-        libraryTab.setContentDescription("Voltar ao espaço virtual");
+        libraryTab.setContentDescription(getString(R.string.back_to_virtual_space));
         libraryTab.setOnClickListener(view -> showVirtualSpace(scroll));
         laboratoryTab.setOnClickListener(view -> {
             virtualPanel.setVisibility(View.GONE); laboratoryPanel.setVisibility(View.VISIBLE); diagnosticContent.setVisibility(View.GONE);
@@ -125,7 +125,7 @@ public final class MainActivity extends Activity {
                         File folder = getExternalFilesDir(null);
                         if (folder != null) {
                             try (OutputStream output = new FileOutputStream(new File(folder, "p0-last.txt"))) {
-                                String full = "Virtual Lab 0.15.2\n\n" + deviceReport() + "\n\n" + report;
+                                String full = "Virtual Lab " + UpdateChecker.installedVersion(this) + "\n\n" + deviceReport() + "\n\n" + report;
                                 output.write(full.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                             } catch (IOException ignored) { }
                         }
@@ -263,7 +263,7 @@ public final class MainActivity extends Activity {
         if (code == VIRTUAL_APK) {
             virtualPanel.addApk(uri);
         } else if (code == EXPORT) {
-            final String report = "Virtual Lab 0.15.2\n\n" + deviceReport()
+            final String report = "Virtual Lab " + UpdateChecker.installedVersion(this) + "\n\n" + deviceReport()
                 + "\n\nAMBIENTE GOOGLE\n" + GoogleEnvironment.report(this) + "\n\nACESSO P0\n"
                 + accessReport + "\n\nISOLAMENTO\n" + isolation + "\n\n" + laboratoryPanel.summary();
             worker.execute(() -> {
