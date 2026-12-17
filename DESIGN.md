@@ -1,4 +1,6 @@
-# Design do Virtual Lab
+# Design do Virtual GG (antes Virtual Lab)
+
+> Desde 17/12/2026 o nome do app na interface é **Virtual GG**. As seções antigas ainda citam “Virtual Lab”; leia como “Virtual GG” (regras em “Nome Virtual GG e relatório de erro”, no fim do arquivo).
 
 Responsável: agente `design`, por instrução explícita do usuário em 16/12/2026. Toda alteração visível — tela, cor, botão, tipografia, ícone, espaçamento, estado e texto de interface — passa por esse agente antes da implementação. A finalidade é manter o aplicativo bonito, consistente, legível e simples de usar.
 
@@ -309,7 +311,7 @@ Decisões do usuário: o projeto fica público no GitHub (`rodrigoGGmods/virtual
 - Frases com nome ou número: recurso com marcadores posicionais (`%1$s`, `%2$s`), nunca concatenar pedaços (a ordem muda: hindi coloca o verbo no fim). Contagem “N apps” com `getQuantityString` (plurals).
 - Numerais: algarismos 0–9 em todas as línguas, inclusive hindi. Versões (`0.15.2`) e endereços (github.com/…, youtube.com/@…) são literais, nunca formatados por locale.
 - Datas (se algum dia aparecerem): `DateFormat` do sistema com o locale atual; nunca `dd/MM/yyyy` fixo.
-- Não traduzir: Virtual Lab, GameGuardian, Google Play, GitHub, YouTube, APK, root, anti-cheat, Xiaomi, nomes de pacote. Nomes de configurações do sistema (ex.: “Exibir janelas pop-up” da Xiaomi) devem usar o rótulo que o próprio sistema mostra naquele idioma; conferir no aparelho.
+- Não traduzir: Virtual GG (antes Virtual Lab), GameGuardian, Google Play, GitHub, YouTube, APK, root, anti-cheat, Xiaomi, nomes de pacote. Nomes de configurações do sistema (ex.: “Exibir janelas pop-up” da Xiaomi) devem usar o rótulo que o próprio sistema mostra naquele idioma; conferir no aparelho.
 - Espanhol neutro latino-americano, tratamento “tú”, verbo “agregar”. Inglês simples, sem gírias. Hindi coloquial com termos de tecnologia em transliteração (ऐप, वर्शन, डाउनलोड).
 
 **Glossário**: espaço virtual = virtual space / espacio virtual / वर्चुअल स्पेस; adicionar = add / agregar / जोड़ें; app = app / app / ऐप; versão = version / versión / वर्शन; sobreposição = display over other apps / mostrar sobre otras apps / दूसरे ऐप के ऊपर दिखाएँ.
@@ -424,3 +426,134 @@ Manifesto: em `<application>`, `android:icon="@mipmap/ic_launcher"` e `android:r
 **Cabeçalho**: `ImageView` com `R.drawable.logo_mark`, 28×28dp, à esquerda de “Virtual Lab”, centralizado verticalmente na linha (`brand` já usa `CENTER_VERTICAL`), margem direita 10dp, sem fundo, sem tint, `scaleType` FIT_CENTER. Decorativa: `setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO)` e `contentDescription` nulo (o nome “Virtual Lab” já é lido logo ao lado). Padding do cabeçalho inalterado (20/16/20/4); “Virtual Lab” continua 20sp TEXT medium com peso 1; selo de versão inalterado (12sp MUTED sobre SURFACE, raio 8). A logo não é tocável. Não colocar a logo em outras telas, diálogos ou cartões.
 
 **Revisão por captura obrigatória**: ícone no launcher (máscara redonda e squircle da Xiaomi), ícone temático ligado no Android 13+, cabeçalho com a logo, tela inicial vazia e com lista na nova paleta, aba selecionada em Laboratório/Diagnóstico, diálogo de remoção (Remover rosa × Cancelar branco), diálogo de licença, cartão de atualização e fonte 1,5.
+
+### Nome Virtual GG e relatório de erro (17/12/2026)
+
+Decisões do usuário: o app passa a se chamar **Virtual GG** e ganha um relatório de erro que o próprio usuário revisa e envia por e-mail ao desenvolvedor (`labslabs1299@gmail.com`). Nenhuma cor nova, nenhum tipo de botão novo: usa a paleta vermelho/preto e os tipos PRIMARY/SECONDARY/QUIET já existentes.
+
+#### 1. Nome “Virtual GG”
+
+- É nome próprio: **não é traduzido** nem transliterado (fica em letras latinas também no hindi). Escrita exata “Virtual GG”: G maiúsculos, sem hífen, sem ponto, nunca “VirtualGG”, “Virtual G.G.” ou “VGG”.
+- Recurso único `app_name` = `Virtual GG` com `translatable="false"`, só em `values/strings.xml`. O manifesto usa `android:label="@string/app_name"`: isso muda o rótulo no launcher, em Configurações > Apps, na tela de sobreposição e nos recentes. O nome cabe no rótulo do launcher sem corte.
+- O cabeçalho (logo + nome + versão) lê `app_name`; mesmo tamanho e estilo (20sp TEXT medium). A logo continua a mesma (o V de “Virtual” vale para o nome novo).
+- Trocar “Virtual Lab” por “Virtual GG” em **todo** texto visível, nos 4 idiomas, sem reescrever o resto da frase: sobreposição (`overlay_text`, `overlay_xiaomi`, `overlay_allowed`, `overlay_manual`), licença (`license_dialog_message`), falha ao abrir (`open_failed`), LaboratoryPanel (“quando você voltar ao Virtual Lab”), Diagnóstico (“processos do Virtual Lab”), GoogleEnvironment (“UID do Virtual Lab”) e a primeira linha dos relatórios (“Virtual GG 0.x.y”). Nome sugerido do arquivo do Diagnóstico: `virtual-gg-relatorio.txt`. Use um marcador (`%1$s` com `app_name`) ou o nome literal; não concatenar.
+- **Não muda**: pacote `br.com.virtuallab`, nomes de classes (`VirtualLabApplication`), tag de log, repositório `rodrigoGGmods/virtual-lab` e os links do GitHub mostrados na interface (são endereços reais).
+- Textos que ficam estranhos e como tratar:
+  - “O GameGuardian roda dentro do Virtual GG…” lê como “GG dentro do GG” para quem conhece a sigla. Aceitável; para não piorar, **nunca abreviar GameGuardian como “GG” na interface** (selo, seletor e textos continuam “GameGuardian” por extenso).
+  - O nome não pode sugerir produto oficial do GameGuardian: não usar o ícone, as cores nem o logotipo do GG; a logo atual já é própria.
+  - Português: com artigo masculino (“o Virtual GG”, “ao Virtual GG”, “do Virtual GG”). Espanhol: sem artigo, como já era (“Virtual GG no evade…”). Inglês: sem artigo; possessivo “Virtual GG’s permissions”. Hindi: “Virtual GG के अंदर”, “Virtual GG को”.
+  - Na sobreposição, “ative Virtual GG” só confere se o rótulo do sistema também for “Virtual GG”: trocar `android:label` na mesma entrega.
+
+#### 2. Relatório de erro — princípios
+
+- O usuário **sempre** vê o relatório inteiro antes. O envio só acontece no app de e-mail dele, quando ele mesmo toca em Enviar lá. Nada é enviado automaticamente, em segundo plano, por rede própria do app ou na próxima abertura.
+- Destinatário fixo `labslabs1299@gmail.com` (visível na prévia). Assunto, corpo e anexo `.txt` preenchidos.
+- Conteúdo do relatório: erro (mensagem + stack, quando houver), versão do app, modelo/Android/ABI/idioma, apps no espaço virtual e as últimas linhas do registro do próprio app (mesmo UID, então inclui GameGuardian e jogos do espaço).
+- O corpo técnico do relatório, o assunto e o corpo do e-mail ficam em **inglês fixo** (não traduzidos), para o desenvolvedor e para usuários de qualquer idioma entenderem a prévia. Só a interface ao redor (cartão, botões, diálogos) é traduzida.
+
+#### 3. Pontos de entrada
+
+**Ordem da tela “Espaço virtual” atualizada**: cabeçalho → linha de estado → **Tentar novamente** (condicional) → **Enviar erro ao desenvolvedor** (condicional, ponto 2) → Adicionar app / Arquivo APK → **cartão de fechamento inesperado** (condicional, ponto 1) → sobreposição → atualização → “No espaço virtual” + contagem → lista/vazio → “Ferramentas”: Laboratório e diagnóstico → **Relatar um problema** (ponto 3) → Apoie o canal no YouTube.
+
+**Ponto 1 — Depois de um fechamento inesperado**
+- Captura: `UncaughtExceptionHandler` grava o erro (horário, thread, stack, versão) e repassa ao handler padrão. O cartão só vale para fechamentos dos processos do **próprio app** (processo principal e `:black`). Fechamentos de processos convidados (`:p0`, `:p1`… = jogo/GG dentro do espaço) **não** geram o cartão “O Virtual GG fechou”, porque não foi o Virtual GG que fechou; eles aparecem só no registro, que vai no ponto 3.
+- Posição: logo **depois** da linha Adicionar app/Arquivo APK e **antes** do cartão de sobreposição e do de atualização (se os dois existirem, o de erro vem primeiro). A ação principal continua visível sem rolar. Só na tela “Espaço virtual”.
+- Cartão (helper `card()`: SURFACE, raio 18, padding 16/14, margens 4/14). **Não** é região viva (não interromper o TalkBack ao abrir o app):
+  1. Rótulo 13sp MUTED normal: “Fechamento inesperado”.
+  2. Título 16sp TEXT medium, `accessibilityHeading`, 2dp abaixo: “O Virtual GG fechou por um erro”.
+  3. Texto 14sp MUTED, 6dp abaixo: “Da última vez, o app fechou sozinho. Envie o erro ao desenvolvedor para ajudar a corrigir. Você confere o relatório antes de enviar.”
+  4. Botões **sempre empilhados** (o texto do botão passa de 22 caracteres), 12dp acima: **Enviar erro ao desenvolvedor** (SECONDARY, largura total) e **Descartar** (QUIET, largura total, 4dp abaixo).
+- Sem DANGER nem ACCENT no cartão: o fechamento já passou, o tom é de ajuda, não de alarme (mesmo padrão do cartão de atualização).
+- Só o fechamento **mais recente** gera cartão (um novo substitui o anterior). Identificador = horário do registro.
+- “Descartar” esconde o cartão e grava o identificador como dispensado: **esse fechamento nunca mais gera cartão**. Sem confirmação.
+- “Enviar…” abre a prévia. Quando o app de e-mail é aberto com sucesso, o fechamento fica marcado como tratado e o cartão some (o app não sabe se o e-mail foi enviado; não perguntar). Se o usuário cancelar a prévia, o cartão continua.
+- O último fechamento, mesmo dispensado, continua no relatório do ponto 3 por 7 dias, na seção “Last crash”; depois é apagado.
+
+**Ponto 2 — Erro na linha de estado**
+- Aparece quando a linha de estado mostra um erro de ação: motor não iniciou (`engine_not_started`), não adicionou (`add_failed_named`, `add_file_failed`), não removeu (`remove_failed`), não abriu (`open_failed`, que é WARNING) e falhas de recarregar a lista/achar o GameGuardian (DANGER). **Não** aparece para mensagens de andamento, sucesso, “não foi adicionado” (cancelamento do usuário) nem `overlay_manual` (instrução, não erro). Implementar com um método explícito, ex. `sayError(texto, cor, throwable)`, em vez de deduzir pela cor.
+- Componente: botão **QUIET** “Enviar erro ao desenvolvedor”, texto 14sp (como o do YouTube), largura do conteúdo, alinhado à esquerda, 4dp abaixo da linha de estado (ou do **Tentar novamente**, quando ele existir). Aceita 2 linhas.
+- Visível **somente enquanto aquela mensagem de erro estiver na tela**; qualquer novo `say()` o esconde. O relatório leva a mensagem mostrada + o stack da exceção que a gerou.
+- Não anunciar o botão como região viva (a linha de estado já é POLITE); contentDescription “Enviar este erro ao desenvolvedor. Mostra o relatório antes de enviar.”
+
+**Ponto 3 — Sempre disponível (“Relatar um problema”)**
+- Para problemas sem erro técnico (jogo fecha sozinho, GG não vê o jogo). Posição: na área “Ferramentas” da tela “Espaço virtual”, logo abaixo de **Laboratório e diagnóstico** (que mantém 8dp abaixo), botão **SECONDARY** largura total “Relatar um problema”. O botão do YouTube continua o último, 16dp abaixo.
+- Não duplicar em Laboratório/Diagnóstico nem em diálogos. O “Salvar relatório” do Diagnóstico continua igual (é outro relatório, salvo em arquivo).
+- contentDescription: “Relatar um problema ao desenvolvedor, por exemplo um jogo que fecha sozinho. Mostra o relatório antes de enviar.”
+
+**Preparação**: ao tocar em qualquer dos três botões, ele fica desabilitado com o texto “Preparando o relatório…” enquanto o worker junta os dados (sem ProgressBar extra, sem percentual). Depois volta ao texto normal e a prévia abre. Se o registro não puder ser lido, a prévia abre mesmo assim, com a seção do registro dizendo `(log unavailable: <motivo>)`.
+
+#### 4. Prévia antes de enviar
+
+Componente: `AlertDialog` + `UiTheme.dialog`, com `setView` de um **ScrollView** (o diálogo limita a altura e os botões ficam sempre visíveis). Conteúdo do LinearLayout interno, padding 24/8/24/8:
+1. Título do diálogo: “Enviar erro ao desenvolvedor” (pontos 1 e 2) ou “Relatar um problema” (ponto 3).
+2. Texto 14sp MUTED: “Confira o que vai no relatório. Nada é enviado agora: o relatório abre no seu app de e-mail e só é enviado quando você tocar em Enviar lá.”
+3. 8dp abaixo, 13sp MUTED, selecionável: “Para: labslabs1299@gmail.com”.
+4. 16dp abaixo, rótulo 14sp TEXT medium “O que você estava fazendo? (opcional)” + `EditText` multilinha logo abaixo (6dp): 16sp TEXT, hint MUTED “Ex.: abri o jogo e ele fechou depois da tela de carregamento”, fundo SURFACE_RAISED raio 13 com contorno LINE, padding 12dp, `minLines` 3, altura adaptável, `inputType` texto multilinha com autocorreção, limite 1000 caracteres, `labelFor` apontando para o campo. Sem foco automático nem teclado aberto ao mostrar o diálogo. No ponto 3 o campo vem primeiro na leitura e é o que mais importa; continua opcional.
+5. 12dp abaixo, aviso de privacidade 13sp MUTED: ver texto na tabela (“O relatório tem…”).
+6. 16dp abaixo, rótulo 14sp TEXT medium `accessibilityHeading` “Conteúdo do relatório” + caixa SURFACE_RAISED raio 13, padding 12dp, com o relatório completo em `TextView` **monoespaçado** (`Typeface.MONOSPACE`) 13sp MUTED, selecionável, quebra de linha normal (sem rolagem horizontal), sem `maxLines`. Somente leitura: o usuário não edita o relatório; para tirar algo, cancela.
+- Botões: positivo **Enviar por e-mail** (ACCENT); negativo **Cancelar** (TEXT). Cancelável por Voltar/toque fora (= Cancelar, nada é enviado; o texto digitado é descartado).
+- fontScale 1,5: tudo rola dentro do ScrollView; o AlertDialog empilha os botões sozinho se não couberem; nada truncado.
+- O relatório mostrado na prévia é **exatamente** o que vai no anexo (mais a nota digitada, inserida na seção “User note”).
+
+**Envio**
+- `Intent.ACTION_SEND`, tipo `text/plain`, com `setSelector(new Intent(ACTION_SENDTO, Uri.parse("mailto:")))` para listar só apps de e-mail; `EXTRA_EMAIL` = {labslabs1299@gmail.com}; `EXTRA_SUBJECT`; `EXTRA_TEXT` (resumo); `EXTRA_STREAM` com o `.txt` via FileProvider (`content://`, `FLAG_GRANT_READ_URI_PERMISSION`), arquivo `virtual-gg-report.txt` no cache, apagado na próxima preparação. Chooser com título “Escolha o app de e-mail”.
+- Assunto (fixo, inglês): `Virtual GG {versão} - crash report` (ponto 1), `Virtual GG {versão} - error report` (ponto 2), `Virtual GG {versão} - problem report` (ponto 3).
+- Corpo (fixo, inglês, curto): nota do usuário (ou “-”), primeira linha do erro (ou “none”), aparelho e Android, e “Full report attached: virtual-gg-report.txt”. O registro longo vai só no anexo.
+- Formato do anexo (inglês, chaves fixas): `Virtual GG report` / `Type: crash | action error | user report` / `When: <ISO 8601 com fuso>` / `App: Virtual GG <versionName> (<versionCode>), br.com.virtuallab` / `Device: <fabricante> <modelo>` / `Android: <release> (API <n>)` / `ABI: <lista>; process 64-bit|32-bit` / `Language: <tag BCP 47>` / `Apps in virtual space (<n>): <nome> - <pacote> - <versão>[ - Google Play license]` / `User note:` / `Error:` (mensagem + stack) / `Last crash:` (só no ponto 3, se houver nos últimos 7 dias) / `Recent app log (last 500 lines):`. Datas aqui são técnicas (ISO), não seguem a regra de data da interface.
+- Registro: só o do próprio UID do app, últimas 500 linhas, no máximo ~200 KB. Antes de mostrar, mascarar de forma conservadora endereços de e-mail (`[email]`) e valores após chaves como `token`, `password`, `passwd`, `auth`, `authorization`, `cookie`, `session` (`[redacted]`). O texto mascarado é o mesmo na prévia e no anexo.
+
+**Sem app de e-mail** (`ActivityNotFoundException` ou nenhum resolvedor): fechar a prévia e abrir outro AlertDialog + `UiTheme.dialog`:
+- Título “Nenhum app de e-mail encontrado”; mensagem 16sp MUTED “Copie o relatório e envie para o endereço abaixo por qualquer app de e-mail ou pelo navegador.”; abaixo, o endereço 16sp TEXT **selecionável** `labslabs1299@gmail.com`.
+- Botões: positivo **Copiar relatório** (copia o relatório completo, com a nota, via ClipboardManager; o diálogo continua aberto) e negativo **Fechar**. Android 13+: o sistema já confirma a cópia; abaixo do 13, toast curto “Relatório copiado.” (única exceção a toast nesta seção).
+- Se o anexo não puder ser criado, enviar mesmo assim com o relatório inteiro no corpo, cortado em ~100 KB com a linha `[truncated]`; não mostrar erro ao usuário por isso.
+
+#### 5. Acessibilidade e tamanhos
+
+- Alvos 52dp (botões do app) e 48dp (botões do diálogo), texto em frase, sem caixa alta, até 2 linhas nos botões; nada com `ellipsize`.
+- Títulos com `accessibilityHeading` (título do cartão, “Conteúdo do relatório”). Rótulo do campo ligado por `labelFor`. O cartão de fechamento e a prévia não são regiões vivas.
+- Contraste: todos os textos novos usam TEXT/MUTED sobre SURFACE/SURFACE_RAISED (≥ 7,30:1) e ACCENT/TEXT nos botões do diálogo, como já validado.
+- Hindi: mesma regra de `includeFontPadding` da seção de idiomas; o texto monoespaçado em devanágari usa o fallback do sistema.
+
+#### 6. O que NÃO fazer
+
+- Não enviar nada automaticamente, em segundo plano, por HTTP próprio, na próxima abertura ou “depois de X segundos”; não pré-selecionar envio; não mandar sem a prévia.
+- Não coletar contas Google, e-mail do usuário, IMEI, número de série, Android ID, número de telefone, operadora, IP/Wi-Fi, localização, lista de apps do celular fora do espaço virtual, conteúdo de arquivos, área de transferência ou capturas de tela.
+- Não repetir o cartão de um fechamento já descartado ou enviado; não mostrar cartão para fechamento de app convidado; não usar diálogo, notificação, toast ou badge para chamar atenção ao erro.
+- Não usar DANGER/ACCENT no cartão de fechamento nem no botão do ponto 2; não usar PRIMARY nesses botões (o vermelho cheio continua só para Adicionar app/Abrir/sobreposição).
+- Não prometer correção (“será corrigido”, “resposta em 24 h”) nem culpar o usuário/jogo. Não dizer que o relatório é anônimo (ele sai do e-mail do usuário).
+- Não traduzir o relatório técnico, o assunto nem o corpo do e-mail; não traduzir “Virtual GG”.
+
+#### 7. Textos (fonte pt-BR; hi *a revisar por falante nativo*)
+
+| Chave sugerida | pt-BR | en | es | hi (a revisar) |
+|---|---|---|---|---|
+| `app_name` (não traduzível) | Virtual GG | Virtual GG | Virtual GG | Virtual GG |
+| `crash_label` | Fechamento inesperado | Unexpected close | Cierre inesperado | अचानक बंद हुआ |
+| `crash_title` | O Virtual GG fechou por um erro | Virtual GG closed because of an error | Virtual GG se cerró por un error | Virtual GG एक एरर की वजह से बंद हो गया |
+| `crash_text` | Da última vez, o app fechou sozinho. Envie o erro ao desenvolvedor para ajudar a corrigir. Você confere o relatório antes de enviar. | Last time, the app closed on its own. Send the error to the developer to help fix it. You can review the report before sending. | La última vez, la app se cerró sola. Envía el error al desarrollador para ayudar a corregirlo. Revisas el informe antes de enviarlo. | पिछली बार ऐप अपने-आप बंद हो गया था। इसे ठीक करने में मदद के लिए एरर डेवलपर को भेजें। भेजने से पहले आप रिपोर्ट देख सकते हैं। |
+| `send_error` (botão e título da prévia) | Enviar erro ao desenvolvedor | Send error to developer | Enviar error al desarrollador | एरर डेवलपर को भेजें |
+| `crash_dismiss` | Descartar | Dismiss | Descartar | छोड़ें |
+| `crash_send_desc` | Enviar o erro ao desenvolvedor. Mostra o relatório antes de enviar. | Send the error to the developer. Shows the report before sending. | Enviar el error al desarrollador. Muestra el informe antes de enviarlo. | एरर डेवलपर को भेजें। भेजने से पहले रिपोर्ट दिखाता है। |
+| `crash_dismiss_desc` | Descartar o aviso deste erro | Dismiss the notice for this error | Descartar el aviso de este error | इस एरर की सूचना छिपाएँ |
+| `status_send_desc` | Enviar este erro ao desenvolvedor. Mostra o relatório antes de enviar. | Send this error to the developer. Shows the report before sending. | Enviar este error al desarrollador. Muestra el informe antes de enviarlo. | यह एरर डेवलपर को भेजें। भेजने से पहले रिपोर्ट दिखाता है। |
+| `report_problem` (botão e título da prévia) | Relatar um problema | Report a problem | Reportar un problema | समस्या बताएँ |
+| `report_problem_desc` | Relatar um problema ao desenvolvedor, por exemplo um jogo que fecha sozinho. Mostra o relatório antes de enviar. | Report a problem to the developer, for example a game that closes on its own. Shows the report before sending. | Reportar un problema al desarrollador, por ejemplo un juego que se cierra solo. Muestra el informe antes de enviarlo. | डेवलपर को समस्या बताएँ, जैसे कोई गेम जो अपने-आप बंद हो जाता है। भेजने से पहले रिपोर्ट दिखाता है। |
+| `report_preparing` | Preparando o relatório… | Preparing the report… | Preparando el informe… | रिपोर्ट तैयार हो रही है… |
+| `report_intro` | Confira o que vai no relatório. Nada é enviado agora: o relatório abre no seu app de e-mail e só é enviado quando você tocar em Enviar lá. | Check what goes in the report. Nothing is sent now: the report opens in your email app and is only sent when you tap Send there. | Revisa lo que va en el informe. No se envía nada ahora: el informe se abre en tu app de correo y solo se envía cuando tocas Enviar allí. | देखें कि रिपोर्ट में क्या जाएगा। अभी कुछ नहीं भेजा जाता: रिपोर्ट आपके ईमेल ऐप में खुलेगी और वहाँ भेजें पर टैप करने पर ही जाएगी। |
+| `report_to` | Para: %1$s | To: %1$s | Para: %1$s | किसे: %1$s |
+| `report_note_label` | O que você estava fazendo? (opcional) | What were you doing? (optional) | ¿Qué estabas haciendo? (opcional) | आप क्या कर रहे थे? (वैकल्पिक) |
+| `report_note_hint` | Ex.: abri o jogo e ele fechou depois da tela de carregamento | E.g.: I opened the game and it closed after the loading screen | Ej.: abrí el juego y se cerró después de la pantalla de carga | जैसे: मैंने गेम खोला और लोडिंग स्क्रीन के बाद वह बंद हो गया |
+| `report_privacy` | O relatório tem o erro (se houver), a versão do app, o modelo do celular, a versão do Android, o idioma, os apps do espaço virtual e as últimas linhas do registro do app. O registro pode ter nomes e mensagens dos apps do espaço virtual. O Virtual GG não inclui contas, senhas, número de telefone, IMEI nem seus arquivos. | The report has the error (if any), the app version, the phone model, the Android version, the language, the apps in the virtual space and the last lines of the app's log. The log may contain names and messages from apps in the virtual space. Virtual GG doesn't include accounts, passwords, phone number, IMEI or your files. | El informe tiene el error (si hay), la versión de la app, el modelo del teléfono, la versión de Android, el idioma, las apps del espacio virtual y las últimas líneas del registro de la app. El registro puede tener nombres y mensajes de las apps del espacio virtual. Virtual GG no incluye cuentas, contraseñas, número de teléfono, IMEI ni tus archivos. | रिपोर्ट में एरर (अगर हो), ऐप का वर्शन, फ़ोन का मॉडल, Android वर्शन, भाषा, वर्चुअल स्पेस के ऐप और ऐप लॉग की आख़िरी लाइनें होती हैं। लॉग में वर्चुअल स्पेस के ऐप के नाम और संदेश हो सकते हैं। Virtual GG अकाउंट, पासवर्ड, फ़ोन नंबर, IMEI या आपकी फ़ाइलें शामिल नहीं करता। |
+| `report_content` | Conteúdo do relatório | Report content | Contenido del informe | रिपोर्ट की सामग्री |
+| `report_send` | Enviar por e-mail | Send by email | Enviar por correo | ईमेल से भेजें |
+| `cancel` (existente) | Cancelar | Cancel | Cancelar | रद्द करें |
+| `report_chooser` | Escolha o app de e-mail | Choose an email app | Elige una app de correo | ईमेल ऐप चुनें |
+| `no_email_title` | Nenhum app de e-mail encontrado | No email app found | No se encontró una app de correo | कोई ईमेल ऐप नहीं मिला |
+| `no_email_message` | Copie o relatório e envie para o endereço abaixo por qualquer app de e-mail ou pelo navegador. | Copy the report and send it to the address below from any email app or from the browser. | Copia el informe y envíalo a la dirección de abajo desde cualquier app de correo o desde el navegador. | रिपोर्ट कॉपी करें और किसी भी ईमेल ऐप या ब्राउज़र से नीचे दिए पते पर भेजें। |
+| `copy_report` | Copiar relatório | Copy report | Copiar informe | रिपोर्ट कॉपी करें |
+| `close` | Fechar | Close | Cerrar | बंद करें |
+| `report_copied` (toast < Android 13) | Relatório copiado. | Report copied. | Informe copiado. | रिपोर्ट कॉपी हो गई। |
+
+Glossário acrescentado: relatório = report / informe / रिपोर्ट; erro = error / error / एरर; desenvolvedor = developer / desarrollador / डेवलपर; registro (log) = log / registro / लॉग.
+
+**Revisão por captura obrigatória**: cartão de fechamento (1,0 e 1,5), linha de estado com erro + botão QUIET, rodapé com “Relatar um problema”, prévia (topo e fim rolado, 1,0 e 1,5, hindi), diálogo sem app de e-mail, rótulo “Virtual GG” no launcher e em Configurações > Apps, cabeçalho, e o e-mail aberto no Gmail com destinatário, assunto e anexo. TalkBack: cartão, campo opcional e botões da prévia.

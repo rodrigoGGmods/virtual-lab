@@ -19,7 +19,7 @@
     <string name="license_notice">Usa a verificação de licença do Google Play e fecha no espaço virtual.</string>
     <string name="license_dialog_title_named">%1$s fecha no espaço virtual</string>
     <string name="license_dialog_title">Este app fecha no espaço virtual</string>
-    <string name="license_dialog_message">Este app usa a verificação de licença do Google Play. No espaço virtual essa verificação não passa, então ele mostra uma tela de licença e fecha. O Virtual Lab não contorna essa proteção.\n\nAdicione só se quiser testar mesmo assim.</string>
+    <string name="license_dialog_message">Este app usa a verificação de licença do Google Play. No espaço virtual essa verificação não passa, então ele mostra uma tela de licença e fecha. O Virtual GG não contorna essa proteção.\n\nAdicione só se quiser testar mesmo assim.</string>
     <string name="add_anyway">Adicionar mesmo assim</string>
     <string name="cancel">Cancelar</string>
 
@@ -37,7 +37,7 @@
     <string name="add_failed_named">Não foi possível adicionar %1$s\n%2$s</string>
     <string name="opening">Abrindo…</string>
     <string name="open">Abrir</string>
-    <string name="open_failed">Não foi possível abrir %1$s\n%2$s\nAlguns jogos recusam abrir em espaço virtual ou com o GameGuardian presente. O Virtual Lab não contorna essas proteções.</string>
+    <string name="open_failed">Não foi possível abrir %1$s\n%2$s\nAlguns jogos recusam abrir em espaço virtual ou com o GameGuardian presente. O Virtual GG não contorna essas proteções.</string>
     <string name="remove_title">Remover %1$s do espaço virtual?</string>
     <string name="remove_message">Os dados desse app dentro do espaço virtual serão apagados, como progresso, configurações e logins. O app instalado no celular não muda.</string>
     <string name="remove">Remover</string>
@@ -54,12 +54,12 @@
     <string name="open_desc">Abrir %1$s no espaço virtual</string>
     <string name="open_desc_license">Abrir %1$s no espaço virtual. Atenção: usa a verificação de licença do Google Play e fecha no espaço virtual.</string>
     <string name="remove_desc">Remover %1$s do espaço virtual</string>
-    <string name="overlay_allowed">Sobreposição permitida ao Virtual Lab.</string>
+    <string name="overlay_allowed">Sobreposição permitida ao Virtual GG.</string>
     <string name="overlay_title">Permitir o botão do GameGuardian</string>
-    <string name="overlay_text">O GameGuardian roda dentro do Virtual Lab, então a permissão de sobrepor a outros apps precisa ser dada ao Virtual Lab. Toque abaixo e ative Virtual Lab.</string>
-    <string name="overlay_xiaomi">Na Xiaomi, ative também \"Exibir janelas pop-up\" nas permissões do Virtual Lab.</string>
+    <string name="overlay_text">O GameGuardian roda dentro do Virtual GG, então a permissão de sobrepor a outros apps precisa ser dada ao Virtual GG. Toque abaixo e ative Virtual GG.</string>
+    <string name="overlay_xiaomi">Na Xiaomi, ative também \"Exibir janelas pop-up\" nas permissões do Virtual GG.</string>
     <string name="overlay_allow">Permitir sobreposição</string>
-    <string name="overlay_manual">Abra Configurações > Apps > Virtual Lab e permita sobrepor a outros apps.</string>
+    <string name="overlay_manual">Abra Configurações > Apps > Virtual GG e permita sobrepor a outros apps.</string>
 
     <string name="picker_title_virtual">Adicionar app</string>
     <string name="picker_title_library">Do celular</string>
@@ -107,4 +107,27 @@
     <string name="support_channel">Apoie o canal no YouTube</string>
     <string name="support_channel_desc">Apoie o canal @rodrigogg3019 no YouTube. Abre o YouTube.</string>
     <string name="support_failed">Não foi possível abrir o link. Acesse youtube.com/@rodrigogg3019.</string>
+    <string name="crash_label">Fechamento inesperado</string>
+    <string name="crash_title">O Virtual GG fechou por um erro</string>
+    <string name="crash_text">Da última vez, o app fechou sozinho. Envie o erro ao desenvolvedor para ajudar a corrigir. Você confere o relatório antes de enviar.</string>
+    <string name="send_error">Enviar erro ao desenvolvedor</string>
+    <string name="crash_dismiss">Descartar</string>
+    <string name="crash_send_desc">Enviar o erro ao desenvolvedor. Mostra o relatório antes de enviar.</string>
+    <string name="crash_dismiss_desc">Descartar o aviso deste erro</string>
+    <string name="status_send_desc">Enviar este erro ao desenvolvedor. Mostra o relatório antes de enviar.</string>
+    <string name="report_problem">Relatar um problema</string>
+    <string name="report_problem_desc">Relatar um problema ao desenvolvedor, por exemplo um jogo que fecha sozinho. Mostra o relatório antes de enviar.</string>
+    <string name="report_preparing">Preparando o relatório…</string>
+    <string name="report_intro">Confira o que vai no relatório. Nada é enviado agora: o relatório abre no seu app de e-mail e só é enviado quando você tocar em Enviar lá.</string>
+    <string name="report_to">Para: %1$s</string>
+    <string name="report_note_label">O que você estava fazendo? (opcional)</string>
+    <string name="report_note_hint">Ex.: abri o jogo e ele fechou depois da tela de carregamento</string>
+    <string name="report_privacy">O relatório tem o erro (se houver), a versão do app, o modelo do celular, a versão do Android, o idioma, os apps do espaço virtual e as últimas linhas do registro do app. O registro pode ter nomes e mensagens dos apps do espaço virtual. O Virtual GG não inclui contas, senhas, número de telefone, IMEI nem seus arquivos.</string>
+    <string name="report_content">Conteúdo do relatório</string>
+    <string name="report_send">Enviar por e-mail</string>
+    <string name="report_chooser">Escolha o app de e-mail</string>
+    <string name="no_email_title">Nenhum app de e-mail encontrado</string>
+    <string name="no_email_message">Copie o relatório e envie para o endereço abaixo por qualquer app de e-mail ou pelo navegador.</string>
+    <string name="copy_report">Copiar relatório</string>
+    <string name="report_copied">Relatório copiado.</string>
 </resources>

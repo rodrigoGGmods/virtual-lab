@@ -39,9 +39,13 @@ final class VirtualSpacePanel extends LinearLayout {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final TextView status, count;
     private final ProgressBar progress;
-    private final Button add, file, retry;
-    private final LinearLayout overlayCard, updateCard, list;
+    private final Button add, file, retry, sendError;
+    private final LinearLayout crashCard, overlayCard, updateCard, list;
     private final ExecutorService updates = Executors.newSingleThreadExecutor();
+    /** Builds error reports apart from the engine worker, so a stuck operation never blocks the report. */
+    private final ExecutorService reports = Executors.newSingleThreadExecutor();
+    /** Error currently on the status line, for "Enviar erro ao desenvolvedor". */
+    private String shownError;
     private final List<VirtualSpace.App> apps = new ArrayList<>();
     private boolean ready, busy, closed, ggOnPhone;
 
@@ -64,6 +68,14 @@ final class VirtualSpacePanel extends LinearLayout {
         retry = new Button(activity); retry.setText(R.string.retry); UiTheme.button(retry, UiTheme.SECONDARY);
         retry.setVisibility(GONE); retry.setOnClickListener(v -> refresh());
         addView(retry, margins(-1, 8, 0));
+        // Point 2 of DESIGN.md "relatório de erro": only while an action error is on the status line.
+        sendError = new Button(activity); sendError.setText(R.string.send_error); UiTheme.button(sendError, UiTheme.QUIET);
+        sendError.setTextSize(14); sendError.setMaxLines(2); sendError.setContentDescription(G(R.string.status_send_desc));
+        sendError.setVisibility(GONE);
+        sendError.setOnClickListener(v -> { String error = shownError; if (error != null)
+            prepareReport(sendError, R.string.send_error, ErrorReport.Type.ACTION, error, null); });
+        LinearLayout.LayoutParams sendErrorLayout = margins(-2, 4, 0); sendErrorLayout.gravity = Gravity.START;
+        addView(sendError, sendErrorLayout);
 
         boolean stack = getResources().getConfiguration().fontScale > 1.25f;
         LinearLayout actions = new LinearLayout(activity); actions.setOrientation(stack ? VERTICAL : HORIZONTAL);
@@ -79,6 +91,8 @@ final class VirtualSpacePanel extends LinearLayout {
         actions.addView(add, first); actions.addView(file, second);
         addView(actions, margins(-1, 14, 14));
 
+        crashCard = card(this); crashCard.setVisibility(GONE);
+        showCrash();
         overlayCard = card(this); overlayCard.setVisibility(GONE);
         updateCard = card(this); updateCard.setVisibility(GONE);
 
@@ -91,6 +105,10 @@ final class VirtualSpacePanel extends LinearLayout {
         Button tools = new Button(activity); tools.setText(R.string.lab_and_diagnostics); UiTheme.button(tools, UiTheme.SECONDARY);
         tools.setOnClickListener(v -> openTools.run());
         addView(tools, margins(-1, 0, 8));
+        Button problem = new Button(activity); problem.setText(R.string.report_problem); UiTheme.button(problem, UiTheme.SECONDARY);
+        problem.setContentDescription(G(R.string.report_problem_desc));
+        problem.setOnClickListener(v -> prepareReport(problem, R.string.report_problem, ErrorReport.Type.USER, null, null));
+        addView(problem, margins(-1, 0, 0));
 
         // Discreet support link, last item of the screen (DESIGN.md "Atualização, apoio ao canal e idiomas").
         Button support = new Button(activity); support.setText(R.string.support_channel); UiTheme.button(support, UiTheme.QUIET);
@@ -163,11 +181,43 @@ final class VirtualSpacePanel extends LinearLayout {
 
     void onResume() { if (ready) renderOverlay(); }
 
+    /** Point 1: card for the latest unexpected close of our own processes, until dismissed or sent. */
+    private void showCrash() {
+        crashCard.removeAllViews();
+        String crash = ErrorReport.pendingCrash(activity);
+        if (crash == null) { crashCard.setVisibility(GONE); return; }
+        label(crashCard, G(R.string.crash_label), 13, UiTheme.MUTED, false);
+        label(crashCard, G(R.string.crash_title), 16, UiTheme.TEXT, true).setPadding(0, dp(2), 0, 0);
+        label(crashCard, G(R.string.crash_text), 14, UiTheme.MUTED, false).setPadding(0, dp(6), 0, 0);
+        Button send = new Button(activity); send.setText(R.string.send_error); UiTheme.button(send, UiTheme.SECONDARY);
+        send.setContentDescription(G(R.string.crash_send_desc));
+        send.setOnClickListener(v -> prepareReport(send, R.string.send_error, ErrorReport.Type.CRASH, crash, () -> {
+            ErrorReport.markCrashHandled(activity); crashCard.setVisibility(GONE); }));
+        crashCard.addView(send, margins(-1, 12, 0));
+        Button dismiss = new Button(activity); dismiss.setText(R.string.crash_dismiss); UiTheme.button(dismiss, UiTheme.QUIET);
+        dismiss.setContentDescription(G(R.string.crash_dismiss_desc));
+        dismiss.setOnClickListener(v -> { ErrorReport.markCrashHandled(activity); crashCard.setVisibility(GONE); });
+        crashCard.addView(dismiss, margins(-1, 4, 0));
+        crashCard.setVisibility(VISIBLE);
+    }
+
+    /** Collects the report on a worker ("Preparando o relatório…" on the button), then opens the preview. */
+    private void prepareReport(Button trigger, int title, ErrorReport.Type type, String error, Runnable onEmailOpen) {
+        if (!trigger.isEnabled()) return;
+        CharSequence normal = trigger.getText();
+        trigger.setEnabled(false); trigger.setText(R.string.report_preparing);
+        reports.execute(() -> {
+            String report = ErrorReport.build(activity.getApplicationContext(), type, error);
+            ui(() -> { trigger.setEnabled(true); trigger.setText(normal);
+                ReportDialog.show(activity, title, type, error, report, onEmailOpen); });
+        });
+    }
+
     /** APK copy waiting for the user's answer to the license warning. */
     private File pendingCopy;
 
     void close() {
-        closed = true; worker.shutdownNow(); updates.shutdownNow(); main.removeCallbacksAndMessages(null);
+        closed = true; worker.shutdownNow(); updates.shutdownNow(); reports.shutdownNow(); main.removeCallbacksAndMessages(null);
         File copy = pendingCopy; pendingCopy = null;
         //noinspection ResultOfMethodCallIgnored
         if (copy != null) copy.delete();
@@ -203,7 +253,7 @@ final class VirtualSpacePanel extends LinearLayout {
                     progress.setVisibility(GONE); say("", UiTheme.MUTED); render(); });
             } catch (Exception error) {
                 ui(() -> { progress.setVisibility(GONE); setBusy(false); add.setEnabled(false); file.setEnabled(false);
-                    say(G(R.string.engine_not_started, message(error)), UiTheme.DANGER); retry.setVisibility(VISIBLE); });
+                    sayError(G(R.string.engine_not_started, message(error)), UiTheme.DANGER, error); retry.setVisibility(VISIBLE); });
             }
         });
     }
@@ -238,7 +288,7 @@ final class VirtualSpacePanel extends LinearLayout {
                 //noinspection ResultOfMethodCallIgnored
                 copy.delete();
                 ui(() -> { progress.setVisibility(GONE); setBusy(false);
-                    say(G(R.string.add_file_failed, message(error)), UiTheme.DANGER); });
+                    sayError(G(R.string.add_file_failed, message(error)), UiTheme.DANGER, error); });
             }
         });
     }
@@ -265,7 +315,7 @@ final class VirtualSpacePanel extends LinearLayout {
                 ui(() -> { say(G(R.string.added_named, shown), UiTheme.SUCCESS); reloadList(); });
             } catch (Exception error) {
                 ui(() -> { progress.setVisibility(GONE); setBusy(false);
-                    say(G(R.string.add_file_failed, message(error)), UiTheme.DANGER); });
+                    sayError(G(R.string.add_file_failed, message(error)), UiTheme.DANGER, error); });
             } finally {
                 //noinspection ResultOfMethodCallIgnored
                 copy.delete();
@@ -290,7 +340,7 @@ final class VirtualSpacePanel extends LinearLayout {
                 ui(() -> { say(G(R.string.added_named, label), UiTheme.SUCCESS); reloadList(); });
             } catch (Exception error) {
                 ui(() -> { progress.setVisibility(GONE); setBusy(false);
-                    say(G(R.string.add_failed_named, label, message(error)), UiTheme.DANGER); });
+                    sayError(G(R.string.add_failed_named, label, message(error)), UiTheme.DANGER, error); });
             }
         });
     }
@@ -301,7 +351,7 @@ final class VirtualSpacePanel extends LinearLayout {
                 List<VirtualSpace.App> loaded = VirtualSpace.list(activity.getApplicationContext());
                 ui(() -> { apps.clear(); apps.addAll(loaded); progress.setVisibility(GONE); setBusy(false); render(); });
             } catch (Exception error) {
-                ui(() -> { progress.setVisibility(GONE); setBusy(false); say(message(error), UiTheme.DANGER); });
+                ui(() -> { progress.setVisibility(GONE); setBusy(false); sayError(message(error), UiTheme.DANGER, error); });
             }
         });
     }
@@ -315,7 +365,7 @@ final class VirtualSpacePanel extends LinearLayout {
                 ui(() -> { button.setEnabled(true); button.setText(R.string.open); say("", UiTheme.MUTED); });
             } catch (Exception error) {
                 ui(() -> { button.setEnabled(true); button.setText(R.string.open);
-                    say(G(R.string.open_failed, app.label, message(error)), UiTheme.WARNING); });
+                    sayError(G(R.string.open_failed, app.label, message(error)), UiTheme.WARNING, error); });
             }
         });
     }
@@ -341,7 +391,7 @@ final class VirtualSpacePanel extends LinearLayout {
                 ui(() -> { say(G(R.string.removed, app.label), UiTheme.SUCCESS); reloadList(); });
             } catch (Exception error) {
                 ui(() -> { progress.setVisibility(GONE); setBusy(false);
-                    say(G(R.string.remove_failed, app.label, message(error)), UiTheme.DANGER); });
+                    sayError(G(R.string.remove_failed, app.label, message(error)), UiTheme.DANGER, error); });
             }
         });
     }
@@ -374,7 +424,7 @@ final class VirtualSpacePanel extends LinearLayout {
                         return;
                     }
             } catch (Exception error) {
-                ui(() -> say(message(error), UiTheme.DANGER));
+                ui(() -> sayError(message(error), UiTheme.DANGER, error));
             }
         });
     }
@@ -453,6 +503,13 @@ final class VirtualSpacePanel extends LinearLayout {
     private void say(String text, int color) {
         status.setText(text); status.setTextColor(color);
         status.setVisibility(text.isEmpty() ? GONE : VISIBLE);
+        shownError = null; sendError.setVisibility(GONE);
+    }
+    /** An action error: also offers to send it (message shown + stack of the exception). */
+    private void sayError(String text, int color, Throwable error) {
+        say(text, color);
+        shownError = text + "\n" + ErrorReport.stack(error);
+        sendError.setVisibility(VISIBLE);
     }
     private void ui(Runnable action) { main.post(() -> { if (!closed && !activity.isDestroyed()) action.run(); }); }
     private static String message(Throwable error) {

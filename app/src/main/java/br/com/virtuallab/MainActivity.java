@@ -51,7 +51,7 @@ public final class MainActivity extends Activity {
         logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams logoLayout = new LinearLayout.LayoutParams(dp(28), dp(28)); logoLayout.rightMargin = dp(10);
         brand.addView(logo, logoLayout);
-        TextView brandName = new TextView(this); brandName.setText("Virtual Lab");
+        TextView brandName = new TextView(this); brandName.setText(R.string.app_name);
         UiTheme.text(brandName, 20, UiTheme.TEXT, true);
         brand.addView(brandName, new LinearLayout.LayoutParams(0, -2, 1));
         TextView version = new TextView(this); version.setText(UpdateChecker.installedVersion(this));
@@ -130,7 +130,7 @@ public final class MainActivity extends Activity {
                         File folder = getExternalFilesDir(null);
                         if (folder != null) {
                             try (OutputStream output = new FileOutputStream(new File(folder, "p0-last.txt"))) {
-                                String full = "Virtual Lab " + UpdateChecker.installedVersion(this) + "\n\n" + deviceReport() + "\n\n" + report;
+                                String full = "Virtual GG " + UpdateChecker.installedVersion(this) + "\n\n" + deviceReport() + "\n\n" + report;
                                 output.write(full.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                             } catch (IOException ignored) { }
                         }
@@ -142,14 +142,14 @@ public final class MainActivity extends Activity {
         UiTheme.button(accessButton, UiTheme.PRIMARY);
         accessButton.setContentDescription("Executar teste P0 de acesso entre processos");
         accessView = section(content, "Resultado do acesso", accessReport);
-        label(content, "O teste usa apenas processos do Virtual Lab. Um resultado positivo não confirma compatibilidade com GameGuardian.", 14, UiTheme.MUTED);
+        label(content, "O teste usa apenas processos do Virtual GG. Um resultado positivo não confirma compatibilidade com GameGuardian.", 14, UiTheme.MUTED);
         isolationView = section(content, "Processo isolado", isolation);
         probeButton = button(content, "Testar processo isolado", v -> startProbe());
         button(content, "Salvar relatório", v -> {
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("text/plain");
-            intent.putExtra(Intent.EXTRA_TITLE, "virtual-lab-relatorio.txt");
+            intent.putExtra(Intent.EXTRA_TITLE, "virtual-gg-relatorio.txt");
             try { startActivityForResult(intent, EXPORT); }
             catch (ActivityNotFoundException error) { showError("Não foi possível abrir o seletor."); }
         });
@@ -268,7 +268,7 @@ public final class MainActivity extends Activity {
         if (code == VIRTUAL_APK) {
             virtualPanel.addApk(uri);
         } else if (code == EXPORT) {
-            final String report = "Virtual Lab " + UpdateChecker.installedVersion(this) + "\n\n" + deviceReport()
+            final String report = "Virtual GG " + UpdateChecker.installedVersion(this) + "\n\n" + deviceReport()
                 + "\n\nAMBIENTE GOOGLE\n" + GoogleEnvironment.report(this) + "\n\nACESSO P0\n"
                 + accessReport + "\n\nISOLAMENTO\n" + isolation + "\n\n" + laboratoryPanel.summary();
             worker.execute(() -> {

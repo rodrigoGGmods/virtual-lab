@@ -47,3 +47,11 @@
   - Saíram da tela inicial o título "Espaço virtual", a frase de introdução e o cartão "Antes de usar".
   - Diálogos: a ação positiva fica em vermelho e Cancelar em branco. Remover continua em rosa (DANGER).
   - CatalogChecks: PASSED 25 checks.
+- Versão 0.18.0 (17/12/2026): o nome na interface passou a ser **Virtual GG** e entrou o relatório de erro por e-mail, conforme DESIGN.md ("Nome Virtual GG e relatório de erro").
+  - Continuam iguais: pacote `br.com.virtuallab`, classes, repositório `rodrigoGGmods/virtual-lab` e as tags `vX.Y.Z`.
+  - `app_name` é "Virtual GG", não traduzível, e o manifesto usa `@string/app_name`.
+  - `ErrorReport`: captura fechamentos do processo principal e do `:black` (convidados `:pN` não), grava `files/reports/last-crash.txt` e monta o relatório em inglês com as últimas 500 linhas do logcat do próprio UID, com mascaramento.
+  - `ReportDialog`: prévia completa, nota opcional e envio. O `ACTION_SEND` vai explícito para cada app que abre `mailto:`, porque no Android 15 o seletor do sistema ignorou o `setSelector(mailto)` e mostrou "No apps can perform this action".
+  - Sem app de e-mail: diálogo com "Copiar relatório" e o endereço.
+  - O desenvolvedor recebe em labslabs1299@gmail.com (endereço público, aprovado pelo usuário).
+  - CatalogChecks: PASSED 25 checks.

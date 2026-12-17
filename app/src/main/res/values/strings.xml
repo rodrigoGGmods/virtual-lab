@@ -17,7 +17,7 @@
     <string name="license_notice">Uses Google Play license verification and closes in the virtual space.</string>
     <string name="license_dialog_title_named">%1$s closes in the virtual space</string>
     <string name="license_dialog_title">This app closes in the virtual space</string>
-    <string name="license_dialog_message">This app uses Google Play license verification. In the virtual space this check doesn\'t pass, so it shows a license screen and closes. Virtual Lab doesn\'t bypass this protection.\n\nAdd it only if you want to test it anyway.</string>
+    <string name="license_dialog_message">This app uses Google Play license verification. In the virtual space this check doesn\'t pass, so it shows a license screen and closes. Virtual GG doesn\'t bypass this protection.\n\nAdd it only if you want to test it anyway.</string>
     <string name="add_anyway">Add anyway</string>
     <string name="cancel">Cancel</string>
     <string name="preparing">Preparing the virtual space…</string>
@@ -34,7 +34,7 @@
     <string name="add_failed_named">Couldn\'t add %1$s\n%2$s</string>
     <string name="opening">Opening…</string>
     <string name="open">Open</string>
-    <string name="open_failed">Couldn\'t open %1$s\n%2$s\nSome games refuse to open in a virtual space or when GameGuardian is present. Virtual Lab doesn\'t bypass these protections.</string>
+    <string name="open_failed">Couldn\'t open %1$s\n%2$s\nSome games refuse to open in a virtual space or when GameGuardian is present. Virtual GG doesn\'t bypass these protections.</string>
     <string name="remove_title">Remove %1$s from the virtual space?</string>
     <string name="remove_message">This app\'s data inside the virtual space will be deleted, such as progress, settings and logins. The app installed on the phone doesn\'t change.</string>
     <string name="remove">Remove</string>
@@ -47,12 +47,12 @@
     <string name="open_desc">Open %1$s in the virtual space</string>
     <string name="open_desc_license">Open %1$s in the virtual space. Note: uses Google Play license verification and closes in the virtual space.</string>
     <string name="remove_desc">Remove %1$s from the virtual space</string>
-    <string name="overlay_allowed">Overlay allowed for Virtual Lab.</string>
+    <string name="overlay_allowed">Overlay allowed for Virtual GG.</string>
     <string name="overlay_title">Allow the GameGuardian button</string>
-    <string name="overlay_text">GameGuardian runs inside Virtual Lab, so the permission to display over other apps must be given to Virtual Lab. Tap below and turn on Virtual Lab.</string>
-    <string name="overlay_xiaomi">On Xiaomi, also turn on \"Display pop-up windows\" in Virtual Lab\'s permissions.</string>
+    <string name="overlay_text">GameGuardian runs inside Virtual GG, so the permission to display over other apps must be given to Virtual GG. Tap below and turn on Virtual GG.</string>
+    <string name="overlay_xiaomi">On Xiaomi, also turn on \"Display pop-up windows\" in Virtual GG\'s permissions.</string>
     <string name="overlay_allow">Allow overlay</string>
-    <string name="overlay_manual">Open Settings &gt; Apps &gt; Virtual Lab and allow it to display over other apps.</string>
+    <string name="overlay_manual">Open Settings &gt; Apps &gt; Virtual GG and allow it to display over other apps.</string>
     <string name="picker_title_virtual">Add app</string>
     <string name="picker_title_library">From the phone</string>
     <string name="close">Close</string>
@@ -102,4 +102,28 @@
         <item quantity="one">%d app</item>
         <item quantity="other">%d apps</item>
     </plurals>
+    <string name="app_name" translatable="false">Virtual GG</string>
+    <string name="crash_label">Unexpected close</string>
+    <string name="crash_title">Virtual GG closed because of an error</string>
+    <string name="crash_text">Last time, the app closed on its own. Send the error to the developer to help fix it. You can review the report before sending.</string>
+    <string name="send_error">Send error to developer</string>
+    <string name="crash_dismiss">Dismiss</string>
+    <string name="crash_send_desc">Send the error to the developer. Shows the report before sending.</string>
+    <string name="crash_dismiss_desc">Dismiss the notice for this error</string>
+    <string name="status_send_desc">Send this error to the developer. Shows the report before sending.</string>
+    <string name="report_problem">Report a problem</string>
+    <string name="report_problem_desc">Report a problem to the developer, for example a game that closes on its own. Shows the report before sending.</string>
+    <string name="report_preparing">Preparing the report…</string>
+    <string name="report_intro">Check what goes in the report. Nothing is sent now: the report opens in your email app and is only sent when you tap Send there.</string>
+    <string name="report_to">To: %1$s</string>
+    <string name="report_note_label">What were you doing? (optional)</string>
+    <string name="report_note_hint">E.g.: I opened the game and it closed after the loading screen</string>
+    <string name="report_privacy">The report has the error (if any), the app version, the phone model, the Android version, the language, the apps in the virtual space and the last lines of the app\'s log. The log may contain names and messages from apps in the virtual space. Virtual GG doesn\'t include accounts, passwords, phone number, IMEI or your files.</string>
+    <string name="report_content">Report content</string>
+    <string name="report_send">Send by email</string>
+    <string name="report_chooser">Choose an email app</string>
+    <string name="no_email_title">No email app found</string>
+    <string name="no_email_message">Copy the report and send it to the address below from any email app or from the browser.</string>
+    <string name="copy_report">Copy report</string>
+    <string name="report_copied">Report copied.</string>
 </resources>

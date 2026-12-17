@@ -17,7 +17,7 @@
     <string name="license_notice">Usa la verificación de licencias de Google Play y se cierra en el espacio virtual.</string>
     <string name="license_dialog_title_named">%1$s se cierra en el espacio virtual</string>
     <string name="license_dialog_title">Esta app se cierra en el espacio virtual</string>
-    <string name="license_dialog_message">Esta app usa la verificación de licencias de Google Play. En el espacio virtual esta verificación no pasa, así que muestra una pantalla de licencia y se cierra. Virtual Lab no evade esta protección.\n\nAgrégala solo si quieres probarla de todos modos.</string>
+    <string name="license_dialog_message">Esta app usa la verificación de licencias de Google Play. En el espacio virtual esta verificación no pasa, así que muestra una pantalla de licencia y se cierra. Virtual GG no evade esta protección.\n\nAgrégala solo si quieres probarla de todos modos.</string>
     <string name="add_anyway">Agregar de todos modos</string>
     <string name="cancel">Cancelar</string>
     <string name="preparing">Preparando el espacio virtual…</string>
@@ -34,7 +34,7 @@
     <string name="add_failed_named">No se pudo agregar %1$s\n%2$s</string>
     <string name="opening">Abriendo…</string>
     <string name="open">Abrir</string>
-    <string name="open_failed">No se pudo abrir %1$s\n%2$s\nAlgunos juegos se niegan a abrir en un espacio virtual o con GameGuardian presente. Virtual Lab no evade estas protecciones.</string>
+    <string name="open_failed">No se pudo abrir %1$s\n%2$s\nAlgunos juegos se niegan a abrir en un espacio virtual o con GameGuardian presente. Virtual GG no evade estas protecciones.</string>
     <string name="remove_title">¿Quitar %1$s del espacio virtual?</string>
     <string name="remove_message">Se borrarán los datos de esta app dentro del espacio virtual, como progreso, ajustes e inicios de sesión. La app instalada en el teléfono no cambia.</string>
     <string name="remove">Quitar</string>
@@ -47,12 +47,12 @@
     <string name="open_desc">Abrir %1$s en el espacio virtual</string>
     <string name="open_desc_license">Abrir %1$s en el espacio virtual. Atención: usa la verificación de licencias de Google Play y se cierra en el espacio virtual.</string>
     <string name="remove_desc">Quitar %1$s del espacio virtual</string>
-    <string name="overlay_allowed">Superposición permitida para Virtual Lab.</string>
+    <string name="overlay_allowed">Superposición permitida para Virtual GG.</string>
     <string name="overlay_title">Permitir el botón de GameGuardian</string>
-    <string name="overlay_text">GameGuardian se ejecuta dentro de Virtual Lab, así que el permiso para mostrarse sobre otras apps debe darse a Virtual Lab. Toca abajo y activa Virtual Lab.</string>
-    <string name="overlay_xiaomi">En Xiaomi, activa también \"Mostrar ventanas emergentes\" en los permisos de Virtual Lab.</string>
+    <string name="overlay_text">GameGuardian se ejecuta dentro de Virtual GG, así que el permiso para mostrarse sobre otras apps debe darse a Virtual GG. Toca abajo y activa Virtual GG.</string>
+    <string name="overlay_xiaomi">En Xiaomi, activa también \"Mostrar ventanas emergentes\" en los permisos de Virtual GG.</string>
     <string name="overlay_allow">Permitir superposición</string>
-    <string name="overlay_manual">Abre Ajustes &gt; Apps &gt; Virtual Lab y permite que se muestre sobre otras apps.</string>
+    <string name="overlay_manual">Abre Ajustes &gt; Apps &gt; Virtual GG y permite que se muestre sobre otras apps.</string>
     <string name="picker_title_virtual">Agregar app</string>
     <string name="picker_title_library">Del teléfono</string>
     <string name="close">Cerrar</string>
@@ -102,4 +102,27 @@
         <item quantity="one">%d app</item>
         <item quantity="other">%d apps</item>
     </plurals>
+    <string name="crash_label">Cierre inesperado</string>
+    <string name="crash_title">Virtual GG se cerró por un error</string>
+    <string name="crash_text">La última vez, la app se cerró sola. Envía el error al desarrollador para ayudar a corregirlo. Revisas el informe antes de enviarlo.</string>
+    <string name="send_error">Enviar error al desarrollador</string>
+    <string name="crash_dismiss">Descartar</string>
+    <string name="crash_send_desc">Enviar el error al desarrollador. Muestra el informe antes de enviarlo.</string>
+    <string name="crash_dismiss_desc">Descartar el aviso de este error</string>
+    <string name="status_send_desc">Enviar este error al desarrollador. Muestra el informe antes de enviarlo.</string>
+    <string name="report_problem">Reportar un problema</string>
+    <string name="report_problem_desc">Reportar un problema al desarrollador, por ejemplo un juego que se cierra solo. Muestra el informe antes de enviarlo.</string>
+    <string name="report_preparing">Preparando el informe…</string>
+    <string name="report_intro">Revisa lo que va en el informe. No se envía nada ahora: el informe se abre en tu app de correo y solo se envía cuando tocas Enviar allí.</string>
+    <string name="report_to">Para: %1$s</string>
+    <string name="report_note_label">¿Qué estabas haciendo? (opcional)</string>
+    <string name="report_note_hint">Ej.: abrí el juego y se cerró después de la pantalla de carga</string>
+    <string name="report_privacy">El informe tiene el error (si hay), la versión de la app, el modelo del teléfono, la versión de Android, el idioma, las apps del espacio virtual y las últimas líneas del registro de la app. El registro puede tener nombres y mensajes de las apps del espacio virtual. Virtual GG no incluye cuentas, contraseñas, número de teléfono, IMEI ni tus archivos.</string>
+    <string name="report_content">Contenido del informe</string>
+    <string name="report_send">Enviar por correo</string>
+    <string name="report_chooser">Elige una app de correo</string>
+    <string name="no_email_title">No se encontró una app de correo</string>
+    <string name="no_email_message">Copia el informe y envíalo a la dirección de abajo desde cualquier app de correo o desde el navegador.</string>
+    <string name="copy_report">Copiar informe</string>
+    <string name="report_copied">Informe copiado.</string>
 </resources>

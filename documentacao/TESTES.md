@@ -34,3 +34,10 @@
   - "Agora não" escondeu o cartão, que não voltou ao reabrir o app.
   - Logo depois da publicação, a API pode demorar cerca de 1 minuto para listar a Release nova.
   - O emulador voltou para a 0.16.0 oficial.
+- **Relatório de erro, Virtual GG 0.18.0, emulador Android 15 (17/12/2026):**
+  - Um build temporário com um gatilho de teste (não distribuído) fechou o app com `IllegalStateException`. Ao reabrir a 0.18.0 oficial, apareceu o cartão "O Virtual GG fechou por um erro" logo abaixo de Adicionar app.
+  - A prévia mostrou o relatório inteiro sem abrir o teclado. A nota digitada entrou em "User note".
+  - "Enviar por e-mail" abriu o Gmail direto: `SEND text/plain`, `ComposeActivityGmailExternal`, anexo `content://` com permissão de leitura. O cartão sumiu depois disso.
+  - "Relatar um problema" trouxe a seção "Last crash". Com o Gmail desativado, apareceu "Nenhum app de e-mail encontrado", e "Copiar relatório" manteve o diálogo aberto. O Gmail foi reativado.
+  - O botão da linha de estado não foi provocado por um erro real; o código usa o mesmo fluxo de prévia.
+  - CatalogChecks: PASSED 25 checks.

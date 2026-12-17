@@ -36,7 +36,7 @@ final class LaboratoryPanel extends LinearLayout {
         run.setOnClickListener(view -> {
             attempted = true;
             status.setText("Abrindo teste…"); status.setTextColor(UiTheme.MUTED);
-            description.setText("O resultado será atualizado quando você voltar ao Virtual Lab.");
+            description.setText("O resultado será atualizado quando você voltar ao Virtual GG.");
             try { LaboratoryRunner.launch(activity); }
             catch (RuntimeException error) {
                 show(false, "Não foi possível abrir o teste.", error.getClass().getSimpleName() + ": " + error.getMessage());

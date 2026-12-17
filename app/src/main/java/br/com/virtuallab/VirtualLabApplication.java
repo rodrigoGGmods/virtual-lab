@@ -17,6 +17,8 @@ public final class VirtualLabApplication extends Application {
     private static boolean engine;
     private static Throwable engineFailure;
     private static Context app;
+    /** Own processes whose crashes are recorded for the error report: main and the engine (":black"). Never guests. */
+    private String reportProcess;
 
     @Override protected void attachBaseContext(Context base) {
         super.attachBaseContext(base);
@@ -41,13 +43,18 @@ public final class VirtualLabApplication extends Application {
 
     @Override public void onCreate() {
         super.onCreate();
-        if (!engine || engineFailure != null) return;
+        String process = processName();
+        if (process.equals(getPackageName())) reportProcess = "main";
+        else if (process.equals(getPackageName() + ":black")) reportProcess = "black";
+        if (!engine || engineFailure != null) { if (reportProcess != null) ErrorReport.installCrashHandler(this, reportProcess); return; }
         try {
             BlackBoxCore.get().doCreate();
         } catch (Throwable error) {
             engineFailure = error;
             android.util.Log.e("VirtualLab", "Motor do espaço virtual não iniciou", error);
         }
+        // After the engine, so our recorder runs first and then hands over to the engine's handler.
+        if (reportProcess != null) ErrorReport.installCrashHandler(this, reportProcess);
     }
 
     /** Localized text for code without a Context at hand (follows the phone language). */

@@ -17,7 +17,7 @@
     <string name="license_notice">Google Play लाइसेंस जाँच का इस्तेमाल करता है और वर्चुअल स्पेस में बंद हो जाता है।</string>
     <string name="license_dialog_title_named">%1$s वर्चुअल स्पेस में बंद हो जाता है</string>
     <string name="license_dialog_title">यह ऐप वर्चुअल स्पेस में बंद हो जाता है</string>
-    <string name="license_dialog_message">यह ऐप Google Play लाइसेंस जाँच का इस्तेमाल करता है। वर्चुअल स्पेस में यह जाँच पास नहीं होती, इसलिए यह लाइसेंस स्क्रीन दिखाकर बंद हो जाता है। Virtual Lab इस सुरक्षा को बायपास नहीं करता।\n\nइसे सिर्फ़ तभी जोड़ें जब आप फिर भी टेस्ट करना चाहें।</string>
+    <string name="license_dialog_message">यह ऐप Google Play लाइसेंस जाँच का इस्तेमाल करता है। वर्चुअल स्पेस में यह जाँच पास नहीं होती, इसलिए यह लाइसेंस स्क्रीन दिखाकर बंद हो जाता है। Virtual GG इस सुरक्षा को बायपास नहीं करता।\n\nइसे सिर्फ़ तभी जोड़ें जब आप फिर भी टेस्ट करना चाहें।</string>
     <string name="add_anyway">फिर भी जोड़ें</string>
     <string name="cancel">रद्द करें</string>
     <string name="preparing">वर्चुअल स्पेस तैयार हो रहा है…</string>
@@ -34,7 +34,7 @@
     <string name="add_failed_named">%1$s नहीं जोड़ा जा सका\n%2$s</string>
     <string name="opening">खुल रहा है…</string>
     <string name="open">खोलें</string>
-    <string name="open_failed">%1$s नहीं खुल सका\n%2$s\nकुछ गेम वर्चुअल स्पेस में या GameGuardian के होने पर खुलने से मना करते हैं। Virtual Lab इन सुरक्षाओं को बायपास नहीं करता।</string>
+    <string name="open_failed">%1$s नहीं खुल सका\n%2$s\nकुछ गेम वर्चुअल स्पेस में या GameGuardian के होने पर खुलने से मना करते हैं। Virtual GG इन सुरक्षाओं को बायपास नहीं करता।</string>
     <string name="remove_title">%1$s को वर्चुअल स्पेस से हटाएँ?</string>
     <string name="remove_message">वर्चुअल स्पेस के अंदर इस ऐप का डेटा मिट जाएगा, जैसे प्रोग्रेस, सेटिंग और लॉगिन। फ़ोन में इंस्टॉल ऐप नहीं बदलेगा।</string>
     <string name="remove">हटाएँ</string>
@@ -47,12 +47,12 @@
     <string name="open_desc">%1$s को वर्चुअल स्पेस में खोलें</string>
     <string name="open_desc_license">%1$s को वर्चुअल स्पेस में खोलें। ध्यान दें: यह Google Play लाइसेंस जाँच का इस्तेमाल करता है और वर्चुअल स्पेस में बंद हो जाता है।</string>
     <string name="remove_desc">%1$s को वर्चुअल स्पेस से हटाएँ</string>
-    <string name="overlay_allowed">Virtual Lab के लिए ओवरले की अनुमति है।</string>
+    <string name="overlay_allowed">Virtual GG के लिए ओवरले की अनुमति है।</string>
     <string name="overlay_title">GameGuardian बटन की अनुमति दें</string>
-    <string name="overlay_text">GameGuardian, Virtual Lab के अंदर चलता है, इसलिए दूसरे ऐप के ऊपर दिखने की अनुमति Virtual Lab को देनी होगी। नीचे टैप करें और Virtual Lab चालू करें।</string>
-    <string name="overlay_xiaomi">Xiaomi पर, Virtual Lab की अनुमतियों में \"पॉप-अप विंडो दिखाएँ\" भी चालू करें।</string>
+    <string name="overlay_text">GameGuardian, Virtual GG के अंदर चलता है, इसलिए दूसरे ऐप के ऊपर दिखने की अनुमति Virtual GG को देनी होगी। नीचे टैप करें और Virtual GG चालू करें।</string>
+    <string name="overlay_xiaomi">Xiaomi पर, Virtual GG की अनुमतियों में \"पॉप-अप विंडो दिखाएँ\" भी चालू करें।</string>
     <string name="overlay_allow">ओवरले की अनुमति दें</string>
-    <string name="overlay_manual">सेटिंग &gt; ऐप &gt; Virtual Lab खोलें और दूसरे ऐप के ऊपर दिखने की अनुमति दें।</string>
+    <string name="overlay_manual">सेटिंग &gt; ऐप &gt; Virtual GG खोलें और दूसरे ऐप के ऊपर दिखने की अनुमति दें।</string>
     <string name="picker_title_virtual">ऐप जोड़ें</string>
     <string name="picker_title_library">फ़ोन से</string>
     <string name="close">बंद करें</string>
@@ -102,4 +102,27 @@
         <item quantity="one">%d ऐप</item>
         <item quantity="other">%d ऐप</item>
     </plurals>
+    <string name="crash_label">अचानक बंद हुआ</string>
+    <string name="crash_title">Virtual GG एक एरर की वजह से बंद हो गया</string>
+    <string name="crash_text">पिछली बार ऐप अपने-आप बंद हो गया था। इसे ठीक करने में मदद के लिए एरर डेवलपर को भेजें। भेजने से पहले आप रिपोर्ट देख सकते हैं।</string>
+    <string name="send_error">एरर डेवलपर को भेजें</string>
+    <string name="crash_dismiss">छोड़ें</string>
+    <string name="crash_send_desc">एरर डेवलपर को भेजें। भेजने से पहले रिपोर्ट दिखाता है।</string>
+    <string name="crash_dismiss_desc">इस एरर की सूचना छिपाएँ</string>
+    <string name="status_send_desc">यह एरर डेवलपर को भेजें। भेजने से पहले रिपोर्ट दिखाता है।</string>
+    <string name="report_problem">समस्या बताएँ</string>
+    <string name="report_problem_desc">डेवलपर को समस्या बताएँ, जैसे कोई गेम जो अपने-आप बंद हो जाता है। भेजने से पहले रिपोर्ट दिखाता है।</string>
+    <string name="report_preparing">रिपोर्ट तैयार हो रही है…</string>
+    <string name="report_intro">देखें कि रिपोर्ट में क्या जाएगा। अभी कुछ नहीं भेजा जाता: रिपोर्ट आपके ईमेल ऐप में खुलेगी और वहाँ भेजें पर टैप करने पर ही जाएगी।</string>
+    <string name="report_to">किसे: %1$s</string>
+    <string name="report_note_label">आप क्या कर रहे थे? (वैकल्पिक)</string>
+    <string name="report_note_hint">जैसे: मैंने गेम खोला और लोडिंग स्क्रीन के बाद वह बंद हो गया</string>
+    <string name="report_privacy">रिपोर्ट में एरर (अगर हो), ऐप का वर्शन, फ़ोन का मॉडल, Android वर्शन, भाषा, वर्चुअल स्पेस के ऐप और ऐप लॉग की आख़िरी लाइनें होती हैं। लॉग में वर्चुअल स्पेस के ऐप के नाम और संदेश हो सकते हैं। Virtual GG अकाउंट, पासवर्ड, फ़ोन नंबर, IMEI या आपकी फ़ाइलें शामिल नहीं करता।</string>
+    <string name="report_content">रिपोर्ट की सामग्री</string>
+    <string name="report_send">ईमेल से भेजें</string>
+    <string name="report_chooser">ईमेल ऐप चुनें</string>
+    <string name="no_email_title">कोई ईमेल ऐप नहीं मिला</string>
+    <string name="no_email_message">रिपोर्ट कॉपी करें और किसी भी ईमेल ऐप या ब्राउज़र से नीचे दिए पते पर भेजें।</string>
+    <string name="copy_report">रिपोर्ट कॉपी करें</string>
+    <string name="report_copied">रिपोर्ट कॉपी हो गई।</string>
 </resources>

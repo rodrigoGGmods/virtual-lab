@@ -10,7 +10,7 @@ final class GoogleEnvironment {
         return component(context, "com.google.android.gms", "Google Play Services")
             + "\n" + component(context, "com.android.vending", "Google Play Store")
             + "\n\nPlay Integrity dos aplicativos convidados: não validado."
-            + "\nO runtime atual executa o código sob o UID do Virtual Lab e ainda não fornece uma identidade Android própria para o aplicativo hospedado."
+            + "\nO runtime atual executa o código sob o UID do Virtual GG e ainda não fornece uma identidade Android própria para o aplicativo hospedado."
             + "\nNenhuma consulta à API Play Integrity foi feita. A presença dos serviços Google não comprova certificação do dispositivo nem integridade aprovada.";
     }
     private static String component(Context context, String packageName, String label) {

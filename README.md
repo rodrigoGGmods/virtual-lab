@@ -1,8 +1,10 @@
-# Virtual Lab
+# Virtual GG
 
-App Android sem root com um espaço virtual. Os apps adicionados, como o GameGuardian e o jogo, rodam juntos dentro do Virtual Lab com o mesmo UID, e é assim que o GameGuardian consegue ler a memória do jogo.
+App Android sem root com um espaço virtual. Os apps adicionados, como o GameGuardian e o jogo, rodam juntos dentro do Virtual GG com o mesmo UID, e é assim que o GameGuardian consegue ler a memória do jogo.
 
 O motor é o NewBlackbox com patch (`motor/LEIAME.md`). O app usa `targetSdk 28` de propósito, porque é a condição para o daemon do GameGuardian subir. Detalhes e prova: `documentacao/ESPACO_VIRTUAL.md`.
+
+Até a 0.17.0 o app se chamava Virtual Lab. O pacote (`br.com.virtuallab`) e o repositório continuam com o nome antigo, porque a atualização depende deles.
 
 O app não esconde root e não contorna anti-cheat nem Play Integrity. O laboratório antigo (catálogo e carregador da fixture) fica em Ferramentas.
 
@@ -12,9 +14,19 @@ A última versão fica em [Releases](https://github.com/rodrigoGGmods/virtual-la
 
 O app avisa quando há versão nova: ao abrir, consulta a última Release pública no máximo a cada 6 horas, sem token e sem enviar dados do aparelho.
 
+## Relatório de erro
+
+Quando algo falha, o app oferece "Enviar erro ao desenvolvedor": depois de um fechamento inesperado (cartão na tela inicial), junto de um erro na linha de estado, e sempre em Ferramentas > "Relatar um problema".
+
+- O usuário vê o relatório inteiro antes. Só o app de e-mail dele envia, quando ele toca em Enviar lá. O Virtual GG não envia nada sozinho.
+- Destino: labslabs1299@gmail.com, com o anexo `virtual-gg-report.txt` (em inglês).
+- Conteúdo: o erro, a versão do app, o modelo, o Android, a ABI, o idioma, os apps do espaço virtual e as últimas 500 linhas do registro do próprio app. E-mails e valores de token, senha e cookie são mascarados.
+- Não inclui contas, IMEI, número de série, Android ID, telefone, localização nem arquivos.
+- Código: `ErrorReport.java` (relatório e captura de fechamento no processo principal e no `:black`) e `ReportDialog.java` (prévia e envio).
+
 ## Idiomas
 
-A interface segue o idioma do celular: inglês (também usado para idiomas não suportados), espanhol, hindi e português. No Android 13 ou mais novo também dá para escolher em Configurações > Apps > Virtual Lab > Idioma.
+A interface segue o idioma do celular: inglês (também usado para idiomas não suportados), espanhol, hindi e português. No Android 13 ou mais novo também dá para escolher em Configurações > Apps > Virtual GG > Idioma.
 
 - Textos: `app/src/main/res/values*/strings.xml`. O pt-BR (`values-pt`) é a fonte e o `values/` é inglês.
 - As telas "Laboratório" e "Diagnóstico" ainda estão só em português.
@@ -34,7 +46,7 @@ A interface segue o idioma do celular: inglês (também usado para idiomas não 
 
    ```bash
    cp app/build/outputs/apk/release/app-release.apk entregas/virtual-lab-X.Y.Z.apk
-   gh release create vX.Y.Z entregas/virtual-lab-X.Y.Z.apk --title "Virtual Lab X.Y.Z" --notes "O que mudou"
+   gh release create vX.Y.Z entregas/virtual-lab-X.Y.Z.apk --title "Virtual GG X.Y.Z" --notes "O que mudou"
    ```
 
 5. Quem tem uma versão anterior passa a ver o cartão "Nova versão disponível" ao abrir o app. Rascunhos e pré-lançamentos não geram aviso.
