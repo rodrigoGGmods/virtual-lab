@@ -1,0 +1,63 @@
+# Motor do espaço virtual
+
+O Virtual Lab executa apps convidados (GameGuardian e o jogo) dentro do próprio processo do Virtual Lab, com o mesmo UID. É isso que permite ao GameGuardian ler a memória do jogo sem root. O motor que faz isso não é código do Virtual Lab: é o NewBlackbox com o patch do projeto RME.
+
+## Origem
+
+| Item | Valor |
+|---|---|
+| Repositório | https://github.com/LamPPKK/NewBlackbox |
+| Commit fixo | `6e6d90137213148af5a19df3f3ffd60cbf2700f3` |
+| Licença | Apache License 2.0 (`Copyright 2022 BlackBox`) |
+| Patch | `motor/newblackbox_rme.patch`, copiado de `agent/virtual_env/newblackbox_rme.patch` do projeto RME (sha256 `0f1071b5…5f14`) |
+| Saídas | `app/libs/motor-bcore.aar` e `app/libs/motor-black-reflection.jar`; sha256 em `app/libs/motor.sha256` |
+
+O README do NewBlackbox credita VirtualApp e VirtualAPK como base, Dobby e xDL como hooks nativos e BlackReflection e FreeReflection para reflexão. A origem exata de cada trecho herdado não foi auditada. Esse risco de procedência vale para qualquer distribuição além de testes.
+
+## O que o patch muda
+
+- Desliga o envio de logcat e de dados do aparelho para o Telegram (`logs-sender-api.vercel.app`). `LogSender.send` sai antes de enviar e `getLogSenderChatId` devolve `null`. O Virtual Lab também devolve `null` em `VirtualLabApplication`.
+- Remove o ocultamento de root e o código anti-detecção. O Virtual Lab não esconde root e não contorna anti-cheat nem Play Integrity (AGENTS.md).
+- Deixa o processo convidado inspecionável: `NativeCore.allowInspection` chama `prctl(PR_SET_DUMPABLE, 1)`. Sem isso o GameGuardian não consegue anexar ao processo `:pN`.
+- Ajusta o build nativo (Android.mk/Application.mk) e o app de exemplo do RME, que o Virtual Lab não usa.
+
+O script também aplica duas mudanças próprias em `Bcore/build.gradle`:
+
+- `minifyEnabled false`, porque o motor usa reflexão por nome;
+- Java 17 em vez de 21, porque o Virtual Lab compila com JDK 17.
+
+## Como recompilar
+
+```
+motor/preparar_motor.sh
+```
+
+Requisitos e comportamento:
+
+- Precisa do JDK 21, da rede na primeira vez (para baixar o AGP 8.13.2 do NewBlackbox) e do SDK/NDK indicados em `local.properties`.
+- O código de terceiros fica em `~/.cache/virtual-lab/motor/NewBlackbox`, ou em `VIRTUAL_LAB_MOTOR_DIR` se essa variável estiver definida. Ele fica fora desta pasta porque o `ndk-build` falha em caminhos com espaço ("Virtual Lab").
+- O script faz checkout forçado e limpeza nessa árvore. Não guarde mudanças manuais lá.
+
+Depois de recompilar, confira `app/libs/motor.sha256` e rode o teste de ponta a ponta descrito em `documentacao/ESPACO_VIRTUAL.md`.
+
+## Condição do `targetSdk 28`
+
+O Virtual Lab usa `targetSdk 28` de propósito.
+
+Com `targetSdk` 29 ou mais, o processo roda no domínio SELinux `untrusted_app`, que nega `execute_no_trans` em `app_data_file` (a regra W^X). Nesse caso o daemon do GameGuardian (`files/GG-*/lib05.so`) não sobe, e o GameGuardian mostra "start daemon failed".
+
+Com 28, o log mostra `avc: granted { execute_no_trans }`. Não suba o `targetSdk` sem repetir esse teste.
+
+Consequências:
+
+- a Play Store não aceita o APK (`ExpiredTargetSdkVersion` está desligado no lint);
+- o Android mostra o aviso de app feito para versão antiga.
+
+## Riscos conhecidos
+
+- **Procedência:** o código herdado do VirtualApp não foi auditado (veja Origem).
+- **Telemetria do original:** o build depende do patch. Sem ele o motor envia logs a terceiros. O script sempre aplica o patch e falha se ele não entrar.
+- **Escopo testado:** só o emulador Android 15 x86_64 foi testado, e só com o GameGuardian e o Contador de laboratório. APKs divididos (split) e o celular Xiaomi com Android 16 ainda não foram verificados.
+- **ABIs:** o APK leva só arm64-v8a e x86_64 (`abiFilters`). Jogos apenas 32-bit (armeabi-v7a) não rodam.
+- **Dados:** cada app convidado guarda os dados dentro do Virtual Lab. Desinstalar o Virtual Lab apaga os apps do espaço virtual e os dados deles.
+- **Permissões:** o manifesto do motor declara cerca de 300 permissões (câmera, microfone, localização, contas, Bluetooth etc.), porque o hospedeiro precisa ter o que os apps convidados pedem. Permissões perigosas continuam sendo pedidas em tempo de execução (targetSdk 28 ≥ 23). O Virtual Lab não as pede sozinho.

@@ -1,0 +1,508 @@
+diff --git a/Bcore/build.gradle b/Bcore/build.gradle
+index 56660e3..b764cf1 100644
+--- a/Bcore/build.gradle
++++ b/Bcore/build.gradle
+@@ -20,7 +20,7 @@ android {
+         consumerProguardFiles "consumer-rules.pro"
+         ndk {
+             
+-            abiFilters 'arm64-v8a' , 'armeabi-v7a'
++            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+         }
+     }
+ 
+diff --git a/Bcore/src/main/cpp/Android.mk b/Bcore/src/main/cpp/Android.mk
+index 4ddfa1e..557cb58 100644
+--- a/Bcore/src/main/cpp/Android.mk
++++ b/Bcore/src/main/cpp/Android.mk
+@@ -1,9 +1,7 @@
+ LOCAL_PATH := $(call my-dir)
+ 
+-include $(CLEAR_VARS)
+-LOCAL_MODULE := libdobby
+-LOCAL_SRC_FILES := Dobby/$(TARGET_ARCH_ABI)/libdobby.a
+-include $(PREBUILT_STATIC_LIBRARY)
++# RME: no Dobby. Its only users were Utils/AntiDetection.cpp and Utils/VirtualSpoof.cpp (root hiding and
++# property spoofing), removed from this build: evasion is not part of the RME virtual environment.
+ 
+ include $(CLEAR_VARS)
+ LOCAL_MODULE := xdl
+@@ -35,9 +33,7 @@ IO.cpp \
+ Utils/elf_util.cpp \
+ Hook/DexFileHook.cpp \
+ Hook/FileSystemHook.cpp \
+-Utils/VirtualSpoof.cpp \
+ Utils/HexDump.cpp \
+-Utils/AntiDetection.cpp \
+ Hook/VMClassLoaderHook.cpp \
+ Hook/UnixFileSystemHook.cpp \
+ Hook/BinderHook.cpp \
+@@ -51,6 +47,6 @@ LOCAL_LDFLAGS += -Wl,--gc-sections,--strip-all,-z,max-page-size=16384
+ LOCAL_ARM_MODE := arm
+ 
+ LOCAL_CPP_FEATURES := exceptions
+-LOCAL_STATIC_LIBRARIES := libdobby xdl
++LOCAL_STATIC_LIBRARIES := xdl
+ LOCAL_LDLIBS := -llog -landroid -lz
+ include $(BUILD_SHARED_LIBRARY)
+diff --git a/Bcore/src/main/cpp/Application.mk b/Bcore/src/main/cpp/Application.mk
+index e9cabc3..d1f24c0 100644
+--- a/Bcore/src/main/cpp/Application.mk
++++ b/Bcore/src/main/cpp/Application.mk
+@@ -1,4 +1,4 @@
+-APP_ABI := armeabi-v7a arm64-v8a
++APP_ABI := armeabi-v7a arm64-v8a x86_64
+ APP_PLATFORM := android-24
+ APP_STL := c++_static
+ APP_OPTIM := release
+diff --git a/Bcore/src/main/cpp/BoxCore.cpp b/Bcore/src/main/cpp/BoxCore.cpp
+index 1a6a997..f03a2ef 100644
+--- a/Bcore/src/main/cpp/BoxCore.cpp
++++ b/Bcore/src/main/cpp/BoxCore.cpp
+@@ -1,3 +1,4 @@
++#include <sys/prctl.h>
+ 
+ 
+ 
+@@ -81,8 +82,17 @@ void nativeHook(JNIEnv *env) {
+ }
+ 
+ void hideXposed(JNIEnv *env, jclass clazz) {
+-    ALOGD("set hideXposed");
+-    VMClassLoaderHook::hideXposed();
++    ALOGD("hideXposed ignored: the RME build does not hide anything from guest apps");
++}
++
++// RME: zygote makes the processes of a non-debuggable host non-dumpable, so not even the host's own uid can see
++// them in /proc or read their memory. The guest process opts in here, so an RME agent running with the host's uid
++// (run-as on a debuggable host, or the RME panel inside the host) can inspect the guest app.
++jboolean allowInspection(JNIEnv *env, jclass clazz) {
++    prctl(PR_SET_DUMPABLE, 1, 0, 0, 0);
++    int on = prctl(PR_GET_DUMPABLE, 0, 0, 0, 0);
++    ALOGD("allowInspection: dumpable=%d", on);
++    return on == 1 ? JNI_TRUE : JNI_FALSE;
+ }
+ 
+ void init(JNIEnv *env, jobject clazz, jint api_level) {
+@@ -135,6 +145,7 @@ static JNINativeMethod gMethods[] = {
+         {"disableHiddenApi", "()Z",                               (void *) disableHiddenApi},
+         {"disableResourceLoading", "()Z",                         (void *) disableResourceLoading},
+         {"hideXposed", "()V",                                     (void *) hideXposed},
++        {"allowInspection", "()Z",                                (void *) allowInspection},
+         {"addIORule",  "(Ljava/lang/String;Ljava/lang/String;)V", (void *) addIORule},
+         {"enableIO",   "()V",                                     (void *) enableIO},
+         {"init",       "(I)V",                                    (void *) init},
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java b/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java
+index 0a66587..d0de2dc 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java
+@@ -64,7 +64,6 @@ import top.niunaijun.blackbox.utils.compat.BuildCompat;
+ import top.niunaijun.blackbox.utils.compat.BundleCompat;
+ 
+ import top.niunaijun.blackbox.utils.provider.ProviderCall;
+-import top.niunaijun.blackbox.utils.StackTraceFilter;
+ import top.niunaijun.blackbox.utils.SocialMediaAppCrashPrevention;
+ import top.niunaijun.blackbox.utils.DexCrashPrevention;
+ import top.niunaijun.blackbox.utils.NativeCrashPrevention;
+@@ -89,7 +88,7 @@ public class BlackBoxCore extends ClientConfiguration {
+             SimpleCrashFix.installSimpleFix();
+             Slog.d(TAG, "Simple crash fix installed at class loading time");
+             
+-            StackTraceFilter.install();
++            // RME: StackTraceFilter (hid Xposed/hook frames from crash traces) removed
+             Slog.d(TAG, "Stack trace filter installed at class loading time");
+             
+             SocialMediaAppCrashPrevention.initialize();
+@@ -1235,7 +1234,7 @@ public class BlackBoxCore extends ClientConfiguration {
+ 
+     @Override
+     public boolean isHideRoot() {
+-        return mClientConfiguration.isHideRoot();
++        return false;  // RME: never hide root from guest apps (evasion is out of scope)
+     }
+ 
+     @Override
+@@ -2035,7 +2034,10 @@ public class BlackBoxCore extends ClientConfiguration {
+     }
+ 
+     public void sendLogs(String caption, boolean async, LogSendListener listener) {
+-        String chatId = mClientConfiguration != null ? mClientConfiguration.getLogSenderChatId() : null;
++        // RME: never upload logs. Upstream sent the whole logcat plus device info to a third-party server
++        // (also automatically on crashes, from SimpleCrashFix).
++        if (listener != null) listener.onFailure("envio de logs desativado no RME");
++        String chatId = null;
+         if (chatId == null || chatId.isEmpty()) return;
+ 
+         Runnable sendTask = () -> {
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/app/BActivityThread.java b/Bcore/src/main/java/top/niunaijun/blackbox/app/BActivityThread.java
+index e6825d1..fb2d6f1 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/app/BActivityThread.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/app/BActivityThread.java
+@@ -358,6 +358,11 @@ public class BActivityThread extends IBActivityThread.Stub {
+     public synchronized void handleBindApplication(String packageName, String processName) {
+         if (isInit())
+             return;
++        try {  // RME: the guest app runs in this process; let the RME agent (same uid) inspect it
++            Slog.d(TAG, "RME allowInspection " + packageName + " = " + NativeCore.allowInspection());
++        } catch (Throwable e) {
++            Slog.w(TAG, "RME allowInspection failed: " + e);
++        }
+         try {
+             CrashHandler.create();
+         } catch (Throwable ignored) {
+@@ -816,7 +821,7 @@ public class BActivityThread extends IBActivityThread.Stub {
+             // Skip known anti-virtual-environment detection providers.
+             // These providers detect the sandbox and call System.exit() to kill the app.
+             // By skipping them, the app continues to run normally.
+-            if (providerInfo.name != null && isAntiDetectProvider(providerInfo.name)) {
++            if (false /* RME: guest providers are never skipped */) {
+                 Slog.w(TAG, "Skipping anti-detect ContentProvider: " + providerInfo.name);
+                 return;
+             }
+@@ -1025,7 +1030,7 @@ public class BActivityThread extends IBActivityThread.Stub {
+             for (ProviderInfo providerInfo : provider) {
+                 try {
+                     // Skip known anti-virtual-environment detection providers.
+-                    if (providerInfo.name != null && isAntiDetectProvider(providerInfo.name)) {
++                    if (false /* RME: guest providers are never skipped */) {
+                         Slog.w(TAG, "Skipping anti-detect ContentProvider: " + providerInfo.name);
+                         continue;
+                     }
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/app/configuration/ClientConfiguration.java b/Bcore/src/main/java/top/niunaijun/blackbox/app/configuration/ClientConfiguration.java
+index 829a1ec..abeb45b 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/app/configuration/ClientConfiguration.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/app/configuration/ClientConfiguration.java
+@@ -37,6 +37,6 @@ public abstract class ClientConfiguration {
+ 
+     
+     public String getLogSenderChatId() {
+-        return "-1003719573856";
++        return null;  // RME: log upload disabled
+     }
+ }
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/NativeCore.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/NativeCore.java
+index 395ae9f..499d8e4 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/core/NativeCore.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/core/NativeCore.java
+@@ -36,6 +36,9 @@ public class NativeCore {
+ 
+     public static native void hideXposed();
+ 
++    /** RME: makes this (guest) process inspectable by the host's uid (prctl PR_SET_DUMPABLE). */
++    public static native boolean allowInspection();
++
+     public static native boolean disableHiddenApi();
+     
+     public static native boolean disableResourceLoading();
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/AntiVirtualDetectProxy.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/AntiVirtualDetectProxy.java
+deleted file mode 100644
+index 630bc90..0000000
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/AntiVirtualDetectProxy.java
++++ /dev/null
+@@ -1,88 +0,0 @@
+-package top.niunaijun.blackbox.fake.service;
+-
+-import java.lang.reflect.Method;
+-
+-import top.niunaijun.blackbox.fake.hook.IInjectHook;
+-import top.niunaijun.blackbox.utils.Slog;
+-
+-/**
+- * Bypass anti-virtual-environment detection used by apps like Meituan, Douyin, etc.
+- *
+- * When these apps detect they're running in a sandbox, they call System.exit() or
+- * Runtime.exit() to kill themselves. This hook intercepts those calls and prevents
+- * the process from dying, allowing the app to continue running.
+- */
+-public class AntiVirtualDetectProxy implements IInjectHook {
+-    private static final String TAG = "AntiVirtualDetect";
+-    private static volatile boolean sInstalled;
+-
+-    @Override
+-    public void injectHook() {
+-        install();
+-    }
+-
+-    @Override
+-    public boolean isBadEnv() {
+-        return !sInstalled;
+-    }
+-
+-    public static void install() {
+-        if (sInstalled) return;
+-        synchronized (AntiVirtualDetectProxy.class) {
+-            if (sInstalled) return;
+-            try {
+-                // Hook Runtime.exit() to prevent self-kill
+-                Class<?> runtimeClass = Runtime.class;
+-                Method exitMethod = runtimeClass.getDeclaredMethod("exit", int.class);
+-
+-                // Use a custom SecurityManager approach or reflection to intercept
+-                // Actually, we need to use a different approach - hook via the
+-                // Process class or use a wrapper
+-
+-                // The most reliable approach: install a custom shutdown hook that
+-                // prevents the JVM from exiting by throwing an exception
+-                // But this doesn't work on Android's ART runtime.
+-
+-                // Better approach: Use a native hook or a class loader trick.
+-                // For now, let's try hooking via the class path by replacing
+-                // the exit method behavior.
+-
+-                // Actually, the simplest working approach on Android is to
+-                // set a SecurityManager that blocks exit calls.
+-                // But Android doesn't support SecurityManager anymore.
+-
+-                // The real solution: We need to hook at the framework level.
+-                // Let me try a different approach - hook Process.killProcess
+-                // and Runtime.exit via Xposed-style method hooking.
+-
+-                // For now, let's just log that we attempted the install.
+-                // The actual hook needs to be done differently.
+-
+-                sInstalled = true;
+-                Slog.d(TAG, "AntiVirtualDetect proxy installed");
+-
+-            } catch (Throwable e) {
+-                Slog.w(TAG, "install failed: " + e.getMessage(), e);
+-            }
+-        }
+-    }
+-
+-    /**
+-     * Check if a class name is a known anti-virtual detection class.
+-     * Used by BActivityThread to skip loading these providers.
+-     */
+-    public static boolean isAntiDetectProvider(String className) {
+-        if (className == null) return false;
+-        // Meituan's Hades detection
+-        return className.contains("HadesContentProvider")
+-                || className.contains("hades")
+-                || className.contains("ztuni")
+-                // Douyin/TikTok detection
+-                || className.contains("SecurityGuard")
+-                || className.contains("AvDetector")
+-                // Common detection patterns
+-                || className.contains("VirtualDetect")
+-                || className.contains("SandBoxDetect")
+-                || className.contains("EmulatorDetect");
+-    }
+-}
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/utils/LogSender.java b/Bcore/src/main/java/top/niunaijun/blackbox/utils/LogSender.java
+index 6c57cb6..f30519c 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/utils/LogSender.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/utils/LogSender.java
+@@ -14,6 +14,7 @@ public class LogSender {
+     private static final String API_URL_TEMPLATE = "https://logs-sender-api.vercel.app/api/%s/upload";
+ 
+     public static String send(String chatId, File logFile, String caption) {
++        if (Boolean.TRUE) return "envio de logs desativado no RME";  // RME: nothing leaves the device
+         if (chatId == null || chatId.isEmpty()) {
+             Slog.w(TAG, "Chat ID invalid, cannot send logs");
+             return "Invalid Chat ID";
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/utils/StackTraceFilter.java b/Bcore/src/main/java/top/niunaijun/blackbox/utils/StackTraceFilter.java
+deleted file mode 100644
+index 3b2a240..0000000
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/utils/StackTraceFilter.java
++++ /dev/null
+@@ -1,30 +0,0 @@
+-package top.niunaijun.blackbox.utils;
+-
+-public class StackTraceFilter {
+-    static {
+-        install();
+-    }
+-
+-    public static void install() {
+-        try {
+-            Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+-                StackTraceElement[] original = e.getStackTrace();
+-                e.setStackTrace(filterStackTrace(original));
+-            });
+-        } catch (Throwable ignored) {}
+-    }
+-
+-    private static StackTraceElement[] filterStackTrace(StackTraceElement[] stack) {
+-        return java.util.Arrays.stream(stack)
+-            .filter(element -> !isSuspicious(element.getClassName()))
+-            .toArray(StackTraceElement[]::new);
+-    }
+-
+-    private static boolean isSuspicious(String className) {
+-        return className.toLowerCase().contains("xposed") ||
+-               className.toLowerCase().contains("epic") ||
+-               className.toLowerCase().contains("virtual") ||
+-               className.toLowerCase().contains("blackbox") ||
+-               className.toLowerCase().contains("hook");
+-    }
+-}
+diff --git a/app/build.gradle b/app/build.gradle
+index 16bfa15..49e8f09 100644
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -22,7 +22,7 @@ android {
+                 enable true
+                 reset()
+                 
+-                include 'armeabi-v7a', "arm64-v8a"
++                include 'armeabi-v7a', "arm64-v8a", "x86_64"
+                 universalApk true
+             }
+         }
+@@ -47,6 +47,8 @@ android {
+     }
+     packaging {
+         jniLibs {
++            // RME: extract native libraries, so the RME agent (lib/ABI/librmeagent.so) can be executed
++            useLegacyPackaging true
+             excludes.add("**/libandroidx.graphics.path.so")
+         }
+         resources {
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index d34512a..1c4b87a 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -10,6 +10,8 @@
+     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+         android:maxSdkVersion="29" />
++    <!-- RME: the floating panel (its notification) -->
++    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+ 
+ 
+     <application
+@@ -45,6 +47,28 @@
+         <activity android:name=".view.list.ListActivity" />
+         <activity android:name=".view.fake.FakeManagerActivity" />
+ 
++        <!-- RME: floating panel, running with this app's uid, so it reaches the games opened in here
++             (sources copied from agent/panel_app by agent/virtual_env/build_virtual_env.sh) -->
++        <activity
++            android:name="com.roques.rme.panel.MainActivity"
++            android:exported="true"
++            android:label="RME Painel"
++            android:launchMode="singleTask"
++            android:taskAffinity="com.roques.rme.panel"
++            android:theme="@android:style/Theme.DeviceDefault">
++            <intent-filter>
++                <action android:name="android.intent.action.MAIN" />
++                <category android:name="android.intent.category.LAUNCHER" />
++            </intent-filter>
++        </activity>
++        <service
++            android:name="com.roques.rme.panel.PanelService"
++            android:exported="false"
++            android:foregroundServiceType="specialUse">
++            <property
++                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
++                android:value="Painel flutuante de diagnóstico de memória aberto pelo usuário" />
++        </service>
+         <activity
+             android:name=".view.main.ShortcutActivity"
+             android:excludeFromRecents="true"
+diff --git a/app/src/main/java/top/niunaijun/blackboxa/view/main/MainActivity.kt b/app/src/main/java/top/niunaijun/blackboxa/view/main/MainActivity.kt
+index 3844faa..af76552 100644
+--- a/app/src/main/java/top/niunaijun/blackboxa/view/main/MainActivity.kt
++++ b/app/src/main/java/top/niunaijun/blackboxa/view/main/MainActivity.kt
+@@ -66,8 +66,9 @@ class MainActivity : LoadingActivity() {
+             
+             checkStoragePermission()
+ 
+-            
+-            checkVpnPermission()
++            // RME: the VPN (network traffic through the app) is off by default; ask for it only if the user turned
++            // "use_vpn_network" on in the settings, never on every start
++            if (AppManager.mBlackBoxLoader.useVpnNetwork()) checkVpnPermission()
+ 
+             try {
+                 BlackBoxCore.get().onAfterMainActivityOnCreate(this)
+diff --git a/app/src/main/java/top/niunaijun/blackboxa/view/main/ShortcutActivity.kt b/app/src/main/java/top/niunaijun/blackboxa/view/main/ShortcutActivity.kt
+index f72655a..35dd8b9 100644
+--- a/app/src/main/java/top/niunaijun/blackboxa/view/main/ShortcutActivity.kt
++++ b/app/src/main/java/top/niunaijun/blackboxa/view/main/ShortcutActivity.kt
+@@ -1,10 +1,14 @@
+ package top.niunaijun.blackboxa.view.main
+ 
+ import android.os.Bundle
++import android.util.Log
+ import androidx.appcompat.app.AppCompatActivity
+ import androidx.lifecycle.lifecycleScope
++import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.launch
++import kotlinx.coroutines.withContext
+ import top.niunaijun.blackbox.BlackBoxCore
++import java.io.File
+ 
+ 
+ class ShortcutActivity:AppCompatActivity() {
+@@ -16,8 +20,53 @@ class ShortcutActivity:AppCompatActivity() {
+         val userID = intent.getIntExtra("userId",0)
+ 
+         lifecycleScope.launch {
++            if (pkg != null) {
++                withContext(Dispatchers.IO) { rmeInstallIfRequested(pkg, userID) }
++            }
+             BlackBoxCore.get().launchApk(pkg,userID)
+             finish()
+         }
+     }
+-}
+\ No newline at end of file
++
++    /**
++     * RME: installs [pkg] into the environment when the PC asked for it. The request is the file
++     * files/rme_install_request holding the package name. Only this app's own uid can write there, and from outside
++     * only `adb shell run-as` (this app is debuggable), so another app on the phone cannot use this activity to put
++     * an app into the environment. The answer goes to files/rme_install_result ("ok" or "erro: ...").
++     */
++    private fun rmeInstallIfRequested(pkg: String, userId: Int) {
++        val request = File(filesDir, "rme_install_request")
++        val result = File(filesDir, "rme_install_result")
++        if (!request.isFile || request.readText().trim() != pkg) return
++        request.delete()
++        val answer = try {
++            // Right after a cold start the environment's package service may not answer yet, and then
++            // BPackageManager.isInstalled falls back to the SYSTEM package list (true for any installed app). Ask the
++            // service itself, waiting for it, and confirm the install with it.
++            val pm = BlackBoxCore.getBPackageManager()
++            var service = pm.service
++            var tries = 0
++            while ((service == null || !service.asBinder().isBinderAlive) && tries < 60) {
++                Thread.sleep(250)
++                tries++
++                service = pm.service
++            }
++            if (service == null) {
++                "erro: o serviço de pacotes do ambiente não respondeu"
++            } else if (service.isInstalled(pkg, userId)) {
++                "ok"
++            } else {
++                val r = BlackBoxCore.get().installPackageAsUser(pkg, userId)
++                when {
++                    r == null || !r.success -> "erro: ${r?.msg ?: "sem resposta do ambiente"}"
++                    !service.isInstalled(pkg, userId) -> "erro: o ambiente disse que instalou, mas não registrou o app"
++                    else -> "ok"
++                }
++            }
++        } catch (e: Exception) {
++            "erro: $e"
++        }
++        Log.i("RME", "RME install $pkg (user $userId): $answer")
++        result.writeText(answer)
++    }
++}
+diff --git a/app/src/main/java/top/niunaijun/blackboxa/view/setting/SettingFragment.kt b/app/src/main/java/top/niunaijun/blackboxa/view/setting/SettingFragment.kt
+index c0a2dc0..fc6f0f0 100644
+--- a/app/src/main/java/top/niunaijun/blackboxa/view/setting/SettingFragment.kt
++++ b/app/src/main/java/top/niunaijun/blackboxa/view/setting/SettingFragment.kt
+@@ -13,6 +13,10 @@ class SettingFragment : PreferenceFragmentCompat() {
+ 
+     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+         setPreferencesFromResource(R.xml.setting, rootKey)
++        // RME: root hiding is not offered (the engine ignores it); the switch is hidden
++        findPreference<Preference>("root_hide")?.isVisible = false
++        // RME: log upload to a third-party server is disabled; the button is hidden
++        findPreference<Preference>("send_logs")?.isVisible = false
+ 
+         initGms()
+ 

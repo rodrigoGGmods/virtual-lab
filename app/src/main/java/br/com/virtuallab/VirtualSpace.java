@@ -1,0 +1,166 @@
+package br.com.virtuallab;
+
+import android.content.Context;
+import android.content.pm.ActivityInfo;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.graphics.drawable.Drawable;
+import java.io.File;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.core.system.pm.IBPackageManagerService;
+import top.niunaijun.blackbox.entity.pm.InstallResult;
+
+/**
+ * Thin, blocking wrapper over the virtual-space engine. Call only from a worker thread.
+ * Apps inside the space run with the Virtual Lab UID, which is what lets GameGuardian see them.
+ */
+final class VirtualSpace {
+    static final int USER = 0;
+    static final String GAME_GUARDIAN = "catch_.me_.if_.you_.can_";
+    private static final long SERVICE_WAIT_MS = 15000;
+
+    /** Activity that Google Play's license protection (PairIP) adds to an app's manifest. */
+    static final String PLAY_LICENSE_PREFIX = "com.pairip.licensecheck.";
+
+    static final class App {
+        final String packageName, label, version;
+        final boolean gameGuardian, playLicense;
+        App(String packageName, String label, String version, boolean playLicense) {
+            this.packageName = packageName; this.label = label; this.version = version;
+            this.gameGuardian = isGameGuardian(packageName, label);
+            this.playLicense = playLicense;
+        }
+    }
+
+    private VirtualSpace() { }
+
+    static boolean isGameGuardian(String packageName, String label) {
+        if (GAME_GUARDIAN.equals(packageName)) return true;
+        String plain = label == null ? "" : Normalizer.normalize(label, Normalizer.Form.NFD)
+            .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+        return plain.contains("gameguardian");
+    }
+
+    /**
+     * Google Play license protection cannot succeed inside the space: Play only answers for the
+     * UID it installed, and here the caller is the Virtual Lab. The app shows the license screen
+     * and exits. We only detect it to warn the user; it is never bypassed.
+     */
+    static boolean hasPlayLicense(PackageInfo info) {
+        if (info == null || info.activities == null) return false;
+        for (ActivityInfo activity : info.activities)
+            if (activity != null && activity.name != null && activity.name.startsWith(PLAY_LICENSE_PREFIX)) return true;
+        return false;
+    }
+
+    /** For an app installed on the phone. Unknown counts as not protected. */
+    static boolean hasPlayLicense(Context context, String packageName) {
+        try { return hasPlayLicense(context.getPackageManager().getPackageInfo(packageName, PackageManager.GET_ACTIVITIES)); }
+        catch (PackageManager.NameNotFoundException | RuntimeException e) { return false; }
+    }
+
+    /** For an APK file chosen by the user. */
+    static boolean hasPlayLicense(Context context, File apk) {
+        try { return hasPlayLicense(context.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_ACTIVITIES)); }
+        catch (RuntimeException e) { return false; }
+    }
+
+    /**
+     * Right after a cold start the engine's package service may not answer yet; its client then
+     * falls back to the system package list and reports any phone app as installed. Always wait
+     * for the real service and ask it directly.
+     */
+    static IBPackageManagerService service() throws Exception {
+        Throwable failure = VirtualLabApplication.engineFailure();
+        if (failure != null) throw new IllegalStateException("O motor do espaço virtual não iniciou: " + failure, failure);
+        long deadline = System.currentTimeMillis() + SERVICE_WAIT_MS;
+        IBPackageManagerService service = BlackBoxCore.getBPackageManager().getService();
+        while ((service == null || !service.asBinder().isBinderAlive()) && System.currentTimeMillis() < deadline) {
+            Thread.sleep(250);
+            service = BlackBoxCore.getBPackageManager().getService();
+        }
+        if (service == null || !service.asBinder().isBinderAlive())
+            throw new IllegalStateException("O serviço do espaço virtual não respondeu em 15 s.");
+        return service;
+    }
+
+    static List<App> list(Context context) throws Exception {
+        IBPackageManagerService service = service();
+        List<PackageInfo> packages = service.getInstalledPackages(0, USER);
+        List<App> apps = new ArrayList<>();
+        if (packages == null) return apps;
+        PackageManager host = context.getPackageManager();
+        for (PackageInfo info : packages) {
+            String label = info.packageName;
+            ApplicationInfo app = info.applicationInfo;
+            if (app != null) {
+                try { CharSequence loaded = app.loadLabel(host); if (loaded != null) label = loaded.toString(); }
+                catch (RuntimeException ignored) { }
+            }
+            apps.add(new App(info.packageName, label, info.versionName == null ? "" : info.versionName,
+                playLicenseInSpace(context, service, info.packageName)));
+        }
+        Collections.sort(apps, (a, b) -> a.gameGuardian != b.gameGuardian ? (a.gameGuardian ? -1 : 1)
+            : a.label.compareToIgnoreCase(b.label));
+        return apps;
+    }
+
+    private static boolean playLicenseInSpace(Context context, IBPackageManagerService service, String packageName) {
+        try {
+            if (hasPlayLicense(service.getPackageInfo(packageName, PackageManager.GET_ACTIVITIES, USER))) return true;
+        } catch (Exception | LinkageError ignored) { }
+        return hasPlayLicense(context, packageName);
+    }
+
+    static Drawable icon(Context context, String packageName) {
+        try {
+            PackageInfo info = service().getPackageInfo(packageName, 0, USER);
+            if (info != null && info.applicationInfo != null) return info.applicationInfo.loadIcon(context.getPackageManager());
+        } catch (Exception | LinkageError ignored) { }
+        return null;
+    }
+
+    static boolean contains(String packageName) throws Exception {
+        return service().isInstalled(packageName, USER);
+    }
+
+    /** Adds an app that is installed on the phone; the engine reads its APK from the system. */
+    static void addInstalled(String packageName) throws Exception {
+        IBPackageManagerService service = service();
+        if (service.isInstalled(packageName, USER)) return;
+        check(BlackBoxCore.get().installPackageAsUser(packageName, USER), packageName, service);
+    }
+
+    /** Adds an APK file; the engine keeps its own copy. */
+    static String addFile(Context context, File apk) throws Exception {
+        PackageInfo archive = context.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+        if (archive == null) throw new IllegalArgumentException("O arquivo não é um APK que o Android consiga ler.");
+        IBPackageManagerService service = service();
+        check(BlackBoxCore.get().installPackageAsUser(apk, USER), archive.packageName, service);
+        return archive.packageName;
+    }
+
+    private static void check(InstallResult result, String packageName, IBPackageManagerService service) throws Exception {
+        if (result == null) throw new IllegalStateException("O espaço virtual não respondeu à instalação.");
+        if (!result.success) throw new IllegalStateException(result.msg == null ? "Instalação recusada pelo espaço virtual." : result.msg);
+        if (!service.isInstalled(packageName, USER))
+            throw new IllegalStateException("O espaço virtual informou sucesso, mas não registrou o app.");
+    }
+
+    static void launch(String packageName) throws Exception {
+        service();
+        if (!BlackBoxCore.get().launchApk(packageName, USER))
+            throw new IllegalStateException("O espaço virtual não encontrou uma tela inicial para abrir este app.");
+    }
+
+    static void remove(String packageName) throws Exception {
+        service();
+        BlackBoxCore.get().uninstallPackageAsUser(packageName, USER);
+    }
+}

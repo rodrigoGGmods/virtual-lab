@@ -1,0 +1,27 @@
+# Testes de jogos no Virtual Lab
+
+- **Online Strike 1.4.23, celular Android 16:** o botão da biblioteca abriu a Activity Unity no perfil 10. O jogo abriu a Activity de licenciamento e encaminhou para o Play Pass na Play Store do perfil, sem conta conectada. A partida não iniciou. O log não comprova um veredito do Play Integrity.
+- **Mindustry 8-fdroid-160.8, emulador Android 15:** importado e instalado pela biblioteca no perfil 11, aberto pelo botão e validado até a primeira fase da campanha, Ground Zero. O APK externo veio do F-Droid e não faz parte do Virtual Lab.
+- **GameGuardian 102.1, emulador Android 15:** iniciou o assistente no perfil 11. Em “Choose an install mode”, ofereceu apenas Standard, com aviso de root para edição de memória. A configuração completa e o botão Start não foram alcançados. O GameGuardian não leu a memória do contador.
+- **GameGuardian 102.1, celular Android 16 (17/12/2026):** a cópia `com.v.mvpr` foi instalada no perfil 10 pelo instalador do sistema e abriu. Encerrou após a sonda de root e a falta de navegador no perfil. Retentativa no original: `committed APK identity check failed: binding-mismatch`. Start e leitura de memória não alcançados.
+- **Virtual Lab 0.15.0, espaço virtual, emulador Android 15 (17/12/2026):** GG 102.1 e o Contador de laboratório adicionados ao espaço virtual.
+  - O GG iniciou o daemon (targetSdk 28) e selecionou o processo do Contador.
+  - Fluxo: busca 42 (449 resultados), refino 43 (1 resultado), edição para 500. Depois de Incrementar, o Contador mostrou 501.
+  - Leitura e escrita confirmadas só na fixture própria. Jogos de terceiros ainda não foram testados no espaço virtual.
+- **Online Strike 1.4.23, espaço virtual, celular Android 16 (17/12/2026):**
+  - O jogo foi adicionado pela lista de instalados (APK dividido: base, config.arm64_v8a, config.xxhdpi e o pacote de recursos gpdeku). A Unity e o IL2CPP carregaram.
+  - Em seguida o jogo abriu a verificação de licença do Google Play (`com.pairip.licensecheck.LicenseActivity`) e saiu (`System.exit`).
+  - Causa: o Play Services não reconhece o pacote do convidado ("Unknown calling package name"), então a licença falha.
+  - Não será contornado. Jogos com essa proteção do Play não rodam no espaço virtual.
+- **GameGuardian 102.1, espaço virtual, celular Xiaomi Android 16 arm64 (Virtual Lab 0.15.1, 17/12/2026):**
+  - O GG ficou só dentro do Virtual Lab.
+  - O log mostra o daemon `[rctbnj]` rodando com o UID do Virtual Lab (u0_a444) e o painel flutuante criado.
+  - O GG pede para instalar uma cópia fora. É só uma recomendação dele contra detecção: o usuário tocou em Ignore e o GG funcionou (relato do usuário: "deu certo").
+- **Aviso de licença do Google Play, Virtual Lab 0.15.2, emulador Android 15 (17/12/2026):**
+  - O APK de teste `br.com.virtuallab.licensefixture` (sem código, declara `com.pairip.licensecheck.LicenseActivity`) foi instalado no Android e também copiado para Download.
+  - Lista "Adicionar app": mostrou a linha de aviso e um botão secundário.
+  - Adicionar: abriu o diálogo "Teste licença Play fecha no espaço virtual". Com "Adicionar mesmo assim", o app entrou no espaço e o cartão mostrou o aviso com "Abrir" secundário.
+  - "Arquivo APK" com o mesmo arquivo: o diálogo apareceu. Com "Cancelar", o status mostrou "Teste licença Play não foi adicionado." e os botões foram liberados.
+  - Fonte 1.5: o cartão ficou legível, sem corte.
+  - TalkBack (rótulo do botão Abrir): "Abrir Teste licença Play no espaço virtual. Atenção: usa a verificação de licença do Google Play e fecha no espaço virtual."
+  - O APK de teste foi removido do emulador depois.

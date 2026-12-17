@@ -1,0 +1,35 @@
+# Contexto para continuar o Virtual Lab
+
+- Objetivo (decisão do usuário em 17/12/2026): GameGuardian funcionando sem root dentro de um espaço virtual, adaptando o motor aberto NewBlackbox com o patch do RME e hospedeiro com targetSdk 28. O perfil de trabalho deixa de ser o foco porque isola GG e jogo em UIDs diferentes. Prova de leitura e escrita no emulador e riscos: documentacao/ESPACO_VIRTUAL.md.
+- Histórico: o objetivo anterior era instalar uma segunda cópia de apps em perfil de trabalho, com contas separadas. O APK é código original, com Android Gradle Plugin e Java.
+- Versão 0.14.0: biblioteca com “Abrir” somente quando LauncherApps confirma atividade no perfil, e “Enviar ao perfil de trabalho” para preparar a instalação. Foram retirados “Testar execução” e “Ver resultado” dos cartões. O laboratório interno continua para diagnóstico.
+- Fluxo antigo (removido na 0.15.1): WorkProfile / WorkProfileAdmin criavam o perfil por meio do assistente oficial. ProfileTransfer e ProfileApkProvider encaminham base e splits com concessões de URI de leitura. ProfileInstallActivity usa PackageInstaller e ProfileInstallStatus recebe o retorno. ProfileTransfer.open inicia a instalação do perfil; não cai no aplicativo pessoal.
+- Testes confirmados nas versões anteriores: no emulador Android 15, Contador de laboratório base+split, CPU-Z e GameGuardian até o assistente inicial. Shattered Pixel Dungeon 4.0.4 e Mindustry 160.8 chegaram à primeira fase. No Xiaomi físico Android 16, Online Strike 1.4.23 abriu Unity no perfil, acionou a verificação de licença e redirecionou ao Play Pass. O jogo não chegou à partida.
+- GameGuardian 102.1 (celular, 17/12/2026, log confirmado): o original foi instalado no perfil pelo Virtual Lab e gerou a cópia com pacote aleatório `com.v.mvpr` (GG 553.6). O instalador do Android concluiu essa segunda instalação (`waiter-recheck:package-confirmed`) e a cópia abriu. Sem root, a cópia recusou `su` (error=13), tentou abrir gameguardian.net e falhou com `ActivityNotFoundException` porque o perfil não tinha navegador (Chrome `installed=false` no usuário 10), e encerrou. Reabrir o GG original depois tenta gerar outra cópia e recusa com `binding-mismatch`, o que produz a tela “Installation didn’t finish”; isso não indica falha da primeira cópia. A leitura de memória pelo GG no perfil não foi confirmada e não deve ser contornada: perfis têm UIDs separados. A leitura validada é somente a do leitor cooperativo do próprio laboratório.
+- Versão 0.14.1: como dono do perfil, o Virtual Lab chama `DevicePolicyManager.enableSystemApp` para reativar o navegador do sistema quando nenhum resolve links no perfil. Roda ao abrir o Virtual Lab no perfil e ao receber uma instalação. No Xiaomi, o MIUI bloqueia o `MY_PACKAGE_REPLACED` (“not permitted to auto start”), então a atualização sozinha não dispara a correção.
+- GG no celular físico (arm64, Android 16, Xiaomi) confirmado na 0.15.1, só dentro do espaço virtual (ignorar o pedido de instalar fora). Prioridade: testar APKs divididos e jogos reais no espaço virtual, sem contornar anti-cheat. O perfil de trabalho fica só para o histórico. Preservar dados e contas pessoais. Não anunciar suporte universal.
+- ADB para testes: o celular de teste e o emulador quando conectados (`adb devices`). Não use ADB para instalar o jogo no perfil ao validar o fluxo normal. Pode usar ADB para instalar o APK do Virtual Lab e inspecionar o teste.
+- Build local: ./gradlew --offline --no-daemon :app:assembleRelease. O SDK vem de local.properties. A pasta local-signing é um atalho local à mesma chave de teste da instalação existente; não publique, não copie o conteúdo para entregáveis e não gere outra chave para uma atualização.
+- Versão 0.15.0: o espaço virtual está integrado. Ele usa NewBlackbox com o patch do RME, vindo de `motor/`, e `targetSdk 28`. A tela inicial é "Espaço virtual" e o laboratório fica em Ferramentas.
+  - No emulador, o GG leu e gravou a memória do Contador de laboratório dentro do Virtual Lab: 43 foi editado para 500, e o contador mostrou 501 depois de incrementar.
+  - CatalogChecks: PASSED 25 checks.
+  - Detalhes: documentacao/ESPACO_VIRTUAL.md e motor/LEIAME.md.
+- Código de terceiros: desde a 0.15.0 o APK inclui o motor NewBlackbox (Apache-2.0) e as dependências dele (THIRD_PARTY_NOTICES.md). As versões até a 0.14.1 não usavam virtualizador externo (documentacao/AUDITORIA.md).
+- Para recompilar o motor: `motor/preparar_motor.sh` (JDK 21 e rede na primeira vez). O build do app continua offline quando as dependências já estão em cache.
+- Perfil de trabalho do celular de teste removido a pedido do usuário em 17/12/2026 (usuário 10 apagado). O celular só tem o perfil pessoal (usuário 0). O perfil de teste do emulador (usuário 11) também foi removido.
+- Versão 0.15.1: o modo trabalho saiu do app.
+  - Removidos: WorkProfile, WorkProfileAdmin, ProfileTransfer, ProfileApkProvider, ProfileInstallActivity, ProfileInstallStatus, ProfilePolicyCompliance, ProfileProvisioningMode, o CatalogPanel (sem uso), `res/xml/profile_admin.xml`, a permissão PROFILE_TRANSFER e as consultas de provisionamento e navegador.
+  - Nenhuma tela visível mudou.
+  - CatalogChecks: PASSED 25 checks.
+  - Instalada no celular com `-r`.
+- Online Strike 1.4.23 no espaço virtual (celular, 17/12/2026): adicionado e aberto. O APK é dividido, mas a Unity e o IL2CPP carregaram. Em seguida o jogo mostrou `com.pairip.licensecheck.LicenseActivity`, a verificação de licença do Google Play, e chamou `System.exit` depois do toque. Dentro do espaço virtual o Play Services recusa o pacote ("Unknown calling package name 'com.ta.online.strike.fps'"), então a licença não é confirmada. Contornar isso violaria a regra de não burlar licença e Play Integrity. Esse jogo não roda no espaço virtual.
+- Versão 0.15.2: aviso de licença do Google Play, conforme a especificação em DESIGN.md ("Aviso de licença do Google Play").
+  - O Virtual Lab detecta a activity `com.pairip.licensecheck.*` no manifesto do app instalado, do arquivo APK ou do app já no espaço.
+  - Onde o aviso aparece:
+    - lista "Adicionar app": linha de aviso;
+    - adicionar pela lista ou por "Arquivo APK": diálogo "Adicionar mesmo assim / Cancelar";
+    - cartão do app: aviso, e "Abrir" passa a secundário.
+  - Nada é contornado.
+  - Testado no emulador com um APK de teste sem código que só declara a activity (os scripts de geração ficaram fora do projeto).
+  - CatalogChecks: PASSED 25 checks.
+  - Instalada no celular com `-r`. O cartão do Online Strike já mostra o aviso, e o GameGuardian continua no espaço.

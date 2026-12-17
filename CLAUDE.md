@@ -1,0 +1,3 @@
+# Virtual Lab
+
+Leia AGENTS.md e documentacao/CONTEXTO.md antes de alterar o projeto. A fonte nesta pasta foi copiada da versão 0.14.0. Trabalhe nesta pasta. Atenda em português do Brasil. O foco é o GameGuardian sem root dentro do espaço virtual (motor NewBlackbox com o patch em motor/; veja documentacao/ESPACO_VIRTUAL.md). O modo trabalho foi removido na 0.15.1. Não esconda root e não contorne anti-cheat, licença do Google Play nem Play Integrity. Antes de alterar a interface, consulte o agente de design. A cada rodada de compatibilidade, acione o agente de novidades para revisar prioridades e evidências.

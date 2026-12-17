@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Contador de laboratório</string>
+    <string name="lab_eyebrow">APK DE LABORATÓRIO</string>
+    <string name="lab_title">Contador de laboratório</string>
+    <string name="lab_description">Esta tela e seus recursos pertencem ao APK de teste.</string>
+    <string name="lab_counter_label">Valor do contador</string>
+    <string name="lab_proof">Application iniciada · JNI: %1$d</string>
+    <string name="lab_increment">Incrementar</string>
+    <string name="lab_save">Salvar contador</string>
+    <string name="lab_back">Voltar ao Virtual Lab</string>
+    <string name="lab_saved">Contador salvo neste ambiente.</string>
+    <string name="lab_unsaved">Você tem alterações não salvas.</string>
+    <string name="lab_restored">Valor restaurado do armazenamento.</string>
+    <string name="lab_initial">Valor inicial recebido da biblioteca nativa.</string>
+    <string name="lab_saving">Salvando contador…</string>
+    <string name="lab_save_failed">Não foi possível salvar o contador.</string>
+    <string name="lab_limit">O contador chegou ao limite deste teste.</string>
+    <string name="lab_note">Teste experimental do carregador. Outros aplicativos e GameGuardian ainda não foram validados.</string>
+</resources>

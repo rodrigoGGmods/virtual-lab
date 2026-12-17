@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(laboratory_seed C)
+add_library(labseed SHARED seed.c)
+target_compile_options(labseed PRIVATE -Wall -Wextra -Werror)
+target_link_options(labseed PRIVATE -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384)

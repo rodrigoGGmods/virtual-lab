@@ -1,0 +1,16 @@
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+    resolutionStrategy { eachPlugin { if (requested.id.id == 'com.android.application') useModule('com.android.tools.build:gradle:' + requested.version) } }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google(); mavenCentral()
+        // FreeReflection, used by the virtual-space engine.
+        maven { url 'https://www.jitpack.io'; content { includeGroup 'com.github.tiann' } }
+    }
+}
+rootProject.name = 'VirtualLab'
+include ':app'
+
+include ':labfixture'

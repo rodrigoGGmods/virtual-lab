@@ -1,0 +1,73 @@
+# Virtual Lab 0.15.0
+
+App Android sem root com um espaço virtual. Os apps adicionados, como o GameGuardian e o jogo, rodam juntos dentro do Virtual Lab com o mesmo UID, e é assim que o GameGuardian consegue ler a memória do jogo.
+
+O motor é o NewBlackbox com patch (`motor/LEIAME.md`). O app usa `targetSdk 28` de propósito, porque é a condição para o daemon do GameGuardian subir. Detalhes e prova: `documentacao/ESPACO_VIRTUAL.md`.
+
+O app não esconde root e não contorna anti-cheat nem Play Integrity. O laboratório antigo (catálogo e carregador da fixture) fica em Ferramentas.
+
+## Build
+
+Requer JDK 17, SDK 36, build-tools 36.0.0, NDK 28.2.13676358, CMake 3.22.1 e o Gradle Wrapper incluído (9.3.1). A primeira compilação pode baixar ferramentas oficiais de build. O wrapper fixa o checksum da distribuição. As bibliotecas do motor já estão em `app/libs`; para regerá-las use `motor/preparar_motor.sh` (JDK 21).
+
+```bash
+python3 build.py
+```
+
+O helper cria uma chave local de teste, se necessário, e executa o build Gradle. A senha `android` é pública de desenvolvimento. A chave fica em `local-signing/test-key.p12`, fora das pastas de build e do pacote de fontes. Não use essa chave em produção. Para atualizar a instalação de teste existente, preserve sua assinatura; outra chave exige desinstalação e consequente perda dos dados locais.
+
+Também é possível abrir no Android Studio ou usar:
+
+```bash
+./gradlew :app:assembleRelease :app:assembleReleaseAndroidTest
+```
+
+A fixture é compilada primeiro e seu APK é copiado como `assets/laboratory.apk` do host. Não existe dependência de classes Java do host para o módulo `labfixture`, nem o inverso. O APK principal fica em `app/build/outputs/apk/release/app-release.apk`.
+
+O helper aceita `--offline` quando dependências de build já estão em cache. ANDROID_HOME configura o SDK; o Android Studio também pode criar `local.properties` com `sdk.dir`. SDKs/NDK/Gradle/AGP não são embutidos no aplicativo.
+
+## Testes de integração
+
+```bash
+adb -s SERIAL install --no-incremental -r app/build/outputs/apk/release/app-release.apk
+adb -s SERIAL install --no-incremental -r -t app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
+adb -s SERIAL shell am instrument -w br.com.virtuallab.test/br.com.virtuallab.CatalogChecks
+adb -s SERIAL uninstall br.com.virtuallab.test
+```
+
+Aceite as confirmações de instalação. O runner próprio usa uma pasta separada da biblioteca real para operações destrutivas. As verificações de conjuntos com partes são executadas quando há um app dividido visível. Os testes abrem a fixture em processo convidado, mas não a instalam no Android. Não instale o APK da fixture antes dessa prova.
+
+O diagnóstico nativo relata o que o kernel permitiu; um resultado cooperativo não comprova que GG pode acessar um jogo.
+
+## Organização
+
+- `app`: catálogo, consultas locais de aplicativos, UI, P0, runner e host da Activity de laboratório.
+- `labfixture`: aplicação Android comum com Application, Activity, strings próprias e biblioteca JNI que retorna42; contador salvo por SharedPreferences.
+- `CatalogChecks`: catálogo/recuperação, instalados, P0 e verificação de carregamento real do APK separado.
+- `UiTheme` e `DESIGN.md`: fonte única de cores/componentes e revisão visual. `AGENTS.md` exige agente de design antes de mudanças visuais.
+
+## Limites do runtime
+
+`GuestRuntime` usa DexClassLoader e APIs públicas de Instrumentation para criar uma Activity local. Os recursos vêm do APK copiado; o conteúdo real da Activity é exibido por `GuestHostActivity`, declarada no processo privado `:guest`. O host encaminha callbacks básicos de ciclo de vida. Trata-se de uma API de teste local com ligações limitadas ao sistema, não um gerenciador Android completo de componentes.
+
+O convidado usa o UID real do Virtual Lab. Seus arquivos/preferências recebem nomes próprios por contexto, mas isso não cria isolamento de segurança no kernel. Não executar APKs não confiáveis. O carregador aceita somente o pacote e estrutura conhecidos da fixture interna; APKs importados de terceiros permanecem no catálogo sem execução.
+
+Services, providers, broadcasts, permissões, intents e identidade própria de outros convidados continuam pendentes. O método `ready()` da Application é usado como asserção de teste de que seu onCreate ocorreu; não há interface de plugin ou entrypoint privado para a Activity iniciar.
+
+## Dados e origem de arquivos
+
+O catálogo usa `files/catalog-v1`, mantém o formato anterior e publica cada registro após concluir sua pasta temporária. O hash identifica duplicados. A leitura da lista não recalcula todos os hashes a cada abertura. Apps instalados são consultados pela declaração de visibilidade MAIN/LAUNCHER; não usamos QUERY_ALL_PACKAGES. A importação copia somente um APK de programa, nunca os dados privados ou contas do app original.
+
+A fixture interna é copiada para uma área própria, com hash conferido e arquivos somente leitura. Somente sua biblioteca conhecida é extraída para a ABI do processo. O resultado do laboratório usa AtomicFile para comunicação entre processos.
+
+## Google e integridade
+
+`GoogleEnvironment` consulta apenas presença/versão/ativação de Play Services e Play Store. Nenhuma solicitação Play Integrity, token ou veredicto é gerado. A identidade do host não autentica os jogos convidados; não apresentar esse diagnóstico como aprovação de integridade. A análise detalhada acompanha a entrega em PLAY_INTEGRITY.md.
+
+## Licença
+
+Código original sob MIT.
+
+Desde a 0.15.0 o APK inclui o motor NewBlackbox (Apache 2.0), modificado pelo patch em `motor/`, e as dependências dele: Dobby, xDL, FreeReflection, toml4j, AppCompat e Material. Os avisos estão em THIRD_PARTY_NOTICES.md e, dentro do APK, em `assets/licencas/`.
+
+O Gradle Wrapper é ferramenta de build sob Apache 2.0 (gradle/WRAPPER_LICENSE.txt). Nenhum SDK de anúncios foi incluído.

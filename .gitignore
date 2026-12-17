@@ -1,0 +1,17 @@
+/build/
+/app/build/
+/app/.cxx/
+/.gradle/
+/.serena/
+/local-signing
+/local.properties
+*.iml
+/labfixture/build/
+/labfixture/.cxx/
+/.vscode/
+/.claude/
+/PROMPT-CLAUDE.md
+# APKs go to GitHub Releases, not to git.
+/entregas/*.apk
+*.apk
+!app/src/main/assets/*.apk
