@@ -29,3 +29,8 @@
   - Com `cmd locale set-app-locales`, a tela inicial apareceu em en, es e hi. No hindi não houve corte de matras.
   - O botão "Apoie o canal no YouTube" abriu o link no navegador (o emulador não tem o app do YouTube).
   - CatalogChecks: PASSED 25 checks.
+- **Aviso de nova versão, emulador (17/12/2026):** a Release v0.16.0 foi publicada no GitHub. Uma cópia local temporária (versionName 0.15.99, sem o intervalo de 6 h, não distribuída) mostrou o cartão "Nova versão disponível / A versão 0.16.0 já está no GitHub. Você está usando a 0.15.99…".
+  - "Baixar no GitHub" abriu o navegador.
+  - "Agora não" escondeu o cartão, que não voltou ao reabrir o app.
+  - Logo depois da publicação, a API pode demorar cerca de 1 minuto para listar a Release nova.
+  - O emulador voltou para a 0.16.0 oficial.
