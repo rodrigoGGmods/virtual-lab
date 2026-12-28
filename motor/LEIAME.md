@@ -26,6 +26,24 @@ O script também aplica duas mudanças próprias em `Bcore/build.gradle`:
 - `minifyEnabled false`, porque o motor usa reflexão por nome;
 - Java 17 em vez de 21, porque o Virtual Lab compila com JDK 17.
 
+## O que `virtualgg_estabilidade.patch` muda (0.19.0)
+
+O motor é código aberto e compilado aqui, então os defeitos dele são corrigidos neste segundo patch (nosso fork), aplicado depois do patch do RME. As mudanças estão marcadas com `VGG` no código.
+
+| Defeito no original | Correção |
+|---|---|
+| Qualquer falha ao ler o registro de um app apagava o app do espaço, inclusive quando a loja estava trocando o APK | O registro e os arquivos ficam. O registro ilegível é refeito a partir do APK |
+| Jogo atualizado com o Virtual GG fechado ficava ligado a um registro sem usuário e não abria | `refreshFromSystem` mantém id, usuários e dados; `syncWithSystem` confere o APK antes de cada abertura |
+| `package.conf` é um Parcel cru, que pode não ser legível depois de uma atualização do Android | Marca por app com a versão do Android; se mudou, o registro é refeito |
+| Falha ao iniciar o processo do jogo deixava uma trava fechada, e as aberturas seguintes esperavam sem fim | Espera limitada, registro descartado e novo processo |
+| Processo do jogo fechado pelo sistema deixava telas mortas na lista de tarefas | Telas removidas quando o processo morre |
+| `:black` reiniciado sozinho perdia os jogos abertos e podia abrir o mesmo jogo duas vezes | O processo que continua vivo é readotado |
+| O monitor de falhas engolia a exceção da thread principal: tela congelada, parecendo carregar | O processo termina, como em qualquer app Android |
+| Falha na abertura deixava a tela do ícone para sempre | Aviso aos 15 s, encerra na falha ou aos 60 s |
+| O processo principal copiava o logcat inteiro para `Download/logs`, sem limite nem mascaramento | Removido. O app apaga as cópias antigas dele |
+
+Para testar: `motor/testar_atualizacao.sh`.
+
 ## Como recompilar
 
 ```

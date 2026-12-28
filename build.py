@@ -3,12 +3,13 @@
 import argparse
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent
 SDK = pathlib.Path(os.environ.get('ANDROID_HOME', str(pathlib.Path.home() / 'Android/Sdk')))
-VERSION = '0.14.0'
+VERSION = re.search(r"versionName '([^']+)'", (ROOT / 'app/build.gradle').read_text()).group(1)
 parser = argparse.ArgumentParser()
 parser.add_argument('--offline', action='store_true', help='Require Gradle dependencies to be cached')
 args = parser.parse_args()

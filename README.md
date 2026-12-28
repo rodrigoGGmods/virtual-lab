@@ -20,7 +20,7 @@ Quando algo falha, o app oferece "Enviar erro ao desenvolvedor": depois de um fe
 
 - O usuário vê o relatório inteiro antes. Só o app de e-mail dele envia, quando ele toca em Enviar lá. O Virtual GG não envia nada sozinho.
 - Destino: labslabs1299@gmail.com, com o anexo `virtual-gg-report.txt` (em inglês).
-- Conteúdo: o erro, a versão do app, o modelo, o Android, a ABI, o idioma, os apps do espaço virtual e as últimas 500 linhas do registro do próprio app. E-mails e valores de token, senha e cookie são mascarados.
+- Conteúdo: o erro, a versão do app, o modelo, o Android, a ABI, o idioma, os apps do espaço virtual, os motivos de encerramento dos processos do app informados pelo Android (Android 11+) e as últimas 500 linhas do registro do próprio app. E-mails e valores de token, senha e cookie são mascarados.
 - Não inclui contas, IMEI, número de série, Android ID, telefone, localização nem arquivos.
 - Código: `ErrorReport.java` (relatório e captura de fechamento no processo principal e no `:black`) e `ReportDialog.java` (prévia e envio).
 
@@ -81,6 +81,14 @@ adb -s SERIAL uninstall br.com.virtuallab.test
 ```
 
 Aceite as confirmações de instalação. O runner próprio usa uma pasta separada da biblioteca real para operações destrutivas. As verificações de conjuntos com partes são executadas quando há um app dividido visível. Os testes abrem a fixture em processo convidado, mas não a instalam no Android. Não instale o APK da fixture antes dessa prova.
+
+Para conferir o que acontece quando um jogo é atualizado no celular (**só em emulador ou aparelho de teste: desinstala o Virtual GG e apaga os dados**):
+
+```bash
+motor/testar_atualizacao.sh app-release.apk app-release-androidTest.apk fixture-v1.apk fixture-v2.apk
+```
+
+A `fixture-v2.apk` é a `labfixture` compilada com `versionCode 2`.
 
 O diagnóstico nativo relata o que o kernel permitiu; um resultado cooperativo não comprova que GG pode acessar um jogo.
 

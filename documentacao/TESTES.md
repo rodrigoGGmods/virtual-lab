@@ -41,3 +41,17 @@
   - "Relatar um problema" trouxe a seção "Last crash". Com o Gmail desativado, apareceu "Nenhum app de e-mail encontrado", e "Copiar relatório" manteve o diálogo aberto. O Gmail foi reativado.
   - O botão da linha de estado não foi provocado por um erro real; o código usa o mesmo fluxo de prévia.
   - CatalogChecks: PASSED 25 checks.
+- **Atualização do jogo, Virtual GG 0.18.0 e 0.19.0, emulador Android 11 x86_64 (28/12/2026):** `motor/testar_atualizacao.sh` com o Contador de laboratório, que não é um jogo real.
+
+  | Cenário | 0.18.0 | 0.19.0 |
+  | --- | --- | --- |
+  | 1. Atualizado com o serviço ativo | passou | passou |
+  | 2. Atualizado com o Virtual GG fechado | não abriu (`NullPointerException`) | passou |
+  | 3. Original removido e reinstalado | saiu do espaço e não abriu | passou |
+  | 4. Processo do jogo encerrado | passou | passou |
+  | 5. Registro ilegível | saiu do espaço e não abriu | passou |
+
+  - O arquivo de dados do app foi mantido em todos os cenários da 0.19.0.
+  - Troca da 0.18.0 pela 0.19.0 por cima, com o app já atualizado no Android: abriu e manteve os dados.
+  - CatalogChecks na 0.19.0: PASSED 21 checks; as checagens de app dividido foram puladas porque não havia nenhum instalado.
+  - A imagem ATD do emulador não desenha a tela. Os textos e botões da tela inicial foram conferidos só pela hierarquia (uiautomator); a aparência não foi conferida.

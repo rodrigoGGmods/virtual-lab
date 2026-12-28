@@ -40,7 +40,7 @@ final class VirtualSpacePanel extends LinearLayout {
     private final TextView status, count;
     private final ProgressBar progress;
     private final Button add, file, retry, sendError;
-    private final LinearLayout crashCard, overlayCard, updateCard, list;
+    private final LinearLayout crashCard, overlayCard, updateCard, backgroundCard, list;
     private final ExecutorService updates = Executors.newSingleThreadExecutor();
     /** Builds error reports apart from the engine worker, so a stuck operation never blocks the report. */
     private final ExecutorService reports = Executors.newSingleThreadExecutor();
@@ -62,7 +62,7 @@ final class VirtualSpacePanel extends LinearLayout {
         progressLayout.rightMargin = dp(10); statusRow.addView(progress, progressLayout);
         status = new TextView(activity); UiTheme.text(status, 14, UiTheme.MUTED, false);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        status.setMaxLines(6);
+        status.setMaxLines(12);
         statusRow.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
         addView(statusRow);
         retry = new Button(activity); retry.setText(R.string.retry); UiTheme.button(retry, UiTheme.SECONDARY);
@@ -95,6 +95,7 @@ final class VirtualSpacePanel extends LinearLayout {
         showCrash();
         overlayCard = card(this); overlayCard.setVisibility(GONE);
         updateCard = card(this); updateCard.setVisibility(GONE);
+        backgroundCard = card(this); backgroundCard.setVisibility(GONE);
 
         label(this, G(R.string.vs_list_title), 20, UiTheme.TEXT, true).setPadding(0, dp(10), 0, dp(4));
         count = label(this, "", 14, UiTheme.MUTED, false); count.setPadding(0, 0, 0, dp(12));
@@ -124,6 +125,7 @@ final class VirtualSpacePanel extends LinearLayout {
         });
         refresh();
         checkUpdate();
+        reports.execute(() -> ErrorReport.removeOldLogCopies(activity.getApplicationContext()));
     }
 
     static final String YOUTUBE = "https://www.youtube.com/@rodrigogg3019";
@@ -175,11 +177,51 @@ final class VirtualSpacePanel extends LinearLayout {
             try { activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link))); failed.setVisibility(GONE); }
             catch (ActivityNotFoundException error) { failed.setVisibility(VISIBLE); }
         });
-        later.setOnClickListener(v -> { prefs.edit().putString("dismissed", newer).apply(); updateCard.setVisibility(GONE); });
+        later.setOnClickListener(v -> { prefs.edit().putString("dismissed", newer).apply(); updateCard.setVisibility(GONE); renderBackground(); });
         updateCard.setVisibility(VISIBLE);
+        renderBackground();
     }
 
     void onResume() { if (ready) renderOverlay(); }
+
+    /** Battery optimization hint (DESIGN.md "Abertura confiável e uso contínuo"); one request on screen at a time. */
+    private void renderBackground() {
+        android.content.SharedPreferences prefs = activity.getSharedPreferences("background", 0);
+        android.os.PowerManager power = (android.os.PowerManager) activity.getSystemService(android.content.Context.POWER_SERVICE);
+        boolean overlayAsked = overlayCard.getVisibility() == VISIBLE && !Settings.canDrawOverlays(activity);
+        if (!ready || apps.isEmpty() || prefs.getBoolean("dismissed", false) || overlayAsked
+            || crashCard.getVisibility() == VISIBLE || updateCard.getVisibility() == VISIBLE
+            || power == null || power.isIgnoringBatteryOptimizations(activity.getPackageName())) {
+            backgroundCard.setVisibility(GONE); return;
+        }
+        backgroundCard.removeAllViews();
+        label(backgroundCard, G(R.string.background_label), 13, UiTheme.MUTED, false);
+        label(backgroundCard, G(R.string.background_title), 16, UiTheme.TEXT, true).setPadding(0, dp(2), 0, 0);
+        label(backgroundCard, G(R.string.background_text), 14, UiTheme.MUTED, false).setPadding(0, dp(6), 0, 0);
+        if ("xiaomi".equalsIgnoreCase(Build.MANUFACTURER))
+            label(backgroundCard, G(R.string.background_xiaomi), 14, UiTheme.MUTED, false).setPadding(0, dp(6), 0, 0);
+        boolean stack = getResources().getConfiguration().fontScale > 1.25f;
+        LinearLayout buttons = new LinearLayout(activity); buttons.setOrientation(stack ? VERTICAL : HORIZONTAL);
+        buttons.setGravity(Gravity.CENTER_VERTICAL);
+        Button settings = new Button(activity); settings.setText(R.string.background_open_settings); UiTheme.button(settings, UiTheme.SECONDARY);
+        settings.setContentDescription(G(R.string.background_open_settings_desc));
+        Button later = new Button(activity); later.setText(R.string.update_not_now); UiTheme.button(later, UiTheme.QUIET);
+        later.setContentDescription(G(R.string.background_dismiss_desc));
+        LinearLayout.LayoutParams first = stack ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1);
+        LinearLayout.LayoutParams second = stack ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(-2, -2);
+        if (stack) second.topMargin = dp(4); else second.leftMargin = dp(8);
+        buttons.addView(settings, first); buttons.addView(later, second);
+        LinearLayout.LayoutParams buttonsLayout = new LinearLayout.LayoutParams(-1, -2); buttonsLayout.topMargin = dp(12);
+        backgroundCard.addView(buttons, buttonsLayout);
+        TextView failed = label(backgroundCard, G(R.string.background_open_failed), 13, UiTheme.WARNING, false);
+        failed.setPadding(0, dp(8), 0, 0); failed.setVisibility(GONE);
+        settings.setOnClickListener(v -> {
+            try { activity.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); failed.setVisibility(GONE); }
+            catch (ActivityNotFoundException | SecurityException error) { failed.setVisibility(VISIBLE); }
+        });
+        later.setOnClickListener(v -> { prefs.edit().putBoolean("dismissed", true).apply(); backgroundCard.setVisibility(GONE); });
+        backgroundCard.setVisibility(VISIBLE);
+    }
 
     /** Point 1: card for the latest unexpected close of our own processes, until dismissed or sent. */
     private void showCrash() {
@@ -192,11 +234,11 @@ final class VirtualSpacePanel extends LinearLayout {
         Button send = new Button(activity); send.setText(R.string.send_error); UiTheme.button(send, UiTheme.SECONDARY);
         send.setContentDescription(G(R.string.crash_send_desc));
         send.setOnClickListener(v -> prepareReport(send, R.string.send_error, ErrorReport.Type.CRASH, crash, () -> {
-            ErrorReport.markCrashHandled(activity); crashCard.setVisibility(GONE); }));
+            ErrorReport.markCrashHandled(activity); crashCard.setVisibility(GONE); renderBackground(); }));
         crashCard.addView(send, margins(-1, 12, 0));
         Button dismiss = new Button(activity); dismiss.setText(R.string.crash_dismiss); UiTheme.button(dismiss, UiTheme.QUIET);
         dismiss.setContentDescription(G(R.string.crash_dismiss_desc));
-        dismiss.setOnClickListener(v -> { ErrorReport.markCrashHandled(activity); crashCard.setVisibility(GONE); });
+        dismiss.setOnClickListener(v -> { ErrorReport.markCrashHandled(activity); crashCard.setVisibility(GONE); renderBackground(); });
         crashCard.addView(dismiss, margins(-1, 4, 0));
         crashCard.setVisibility(VISIBLE);
     }
@@ -363,6 +405,10 @@ final class VirtualSpacePanel extends LinearLayout {
             try {
                 VirtualSpace.launch(app.packageName);
                 ui(() -> { button.setEnabled(true); button.setText(R.string.open); say("", UiTheme.MUTED); });
+            } catch (VirtualSpace.OriginalMissing missing) {
+                ui(() -> { button.setEnabled(true); button.setText(R.string.open);
+                    say(G(R.string.open_original_missing, app.label), UiTheme.WARNING);
+                    status.requestRectangleOnScreen(new android.graphics.Rect(0, 0, status.getWidth(), status.getHeight()), false); });
             } catch (Exception error) {
                 ui(() -> { button.setEnabled(true); button.setText(R.string.open);
                     sayError(G(R.string.open_failed, app.label, message(error)), UiTheme.WARNING, error); });
@@ -469,7 +515,9 @@ final class VirtualSpacePanel extends LinearLayout {
         return card;
     }
 
-    private void renderOverlay() {
+    private void renderOverlay() { renderOverlayCard(); renderBackground(); }
+
+    private void renderOverlayCard() {
         overlayCard.removeAllViews();
         boolean ggInside = false;
         for (VirtualSpace.App app : apps) if (app.gameGuardian) ggInside = true;

@@ -61,7 +61,7 @@ Prova de ponta a ponta no emulador Android 15 x86_64, Virtual Lab 0.15.0 instala
 
 Observações:
 
-- **App adicionado pela lista de instalados:** fica ligado ao APK instalado no Android (modo "system" do motor) e acompanha as atualizações dele. Se o original for desinstalado, o motor também o remove do espaço virtual (confirmado com o Contador). Para manter uma cópia independente, use "Arquivo APK", que copia o APK para dentro do Virtual Lab.
+- **App adicionado pela lista de instalados:** fica ligado ao APK instalado no Android (modo "system" do motor) e acompanha as atualizações dele. Até a 0.18.0, se o original fosse desinstalado, o motor também removia o app do espaço virtual. Desde a 0.19.0 o app e os dados dele ficam no espaço; enquanto o original não volta, "Abrir" explica que é preciso reinstalá-lo. Para manter uma cópia independente, use "Arquivo APK", que copia o APK para dentro do Virtual Lab.
 - **Falha ao abrir:** o estado "Não abriu" usa a linha de status da tela e não a tela genérica de erro da especificação.
 - **Sem verificação ainda:**
   - APKs divididos (split) no motor;

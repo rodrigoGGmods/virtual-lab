@@ -26,6 +26,8 @@ cd "$SRC"
 "${GIT[@]}" checkout -q --force "$COMMIT"
 "${GIT[@]}" clean -qfdx -e local.properties -e .gradle -e build -e '*/build'
 "${GIT[@]}" apply --whitespace=nowarn "$HERE/newblackbox_rme.patch"
+# Virtual GG: apps survive updates and service restarts; failed launches end instead of hanging. See LEIAME.md.
+"${GIT[@]}" apply --whitespace=nowarn "$HERE/virtualgg_estabilidade.patch"
 # The library is consumed by reflection-heavy code: keep class and member names intact.
 sed -i 's/minifyEnabled true/minifyEnabled false/' Bcore/build.gradle
 grep -q 'minifyEnabled false' Bcore/build.gradle
@@ -40,4 +42,4 @@ mkdir -p "$LIBS"
 cp Bcore/build/outputs/aar/Bcore-release.aar "$LIBS/motor-bcore.aar"
 cp black-reflection/build/libs/black-reflection.jar "$LIBS/motor-black-reflection.jar"
 ( cd "$LIBS" && sha256sum motor-bcore.aar motor-black-reflection.jar > motor.sha256 )
-echo "OK: $LIBS/motor-bcore.aar e motor-black-reflection.jar (commit $COMMIT + newblackbox_rme.patch)"
+echo "OK: $LIBS/motor-bcore.aar e motor-black-reflection.jar (commit $COMMIT + newblackbox_rme.patch + virtualgg_estabilidade.patch)"

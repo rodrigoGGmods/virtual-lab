@@ -130,4 +130,20 @@
     <string name="no_email_message">Copie o relatório e envie para o endereço abaixo por qualquer app de e-mail ou pelo navegador.</string>
     <string name="copy_report">Copiar relatório</string>
     <string name="report_copied">Relatório copiado.</string>
+
+    <!-- 0.19.0: launch screen (overrides the engine texts) and background card -->
+    <string name="launch_opening_desc">Abrindo %1$s</string>
+    <string name="launch_slow_hint">A primeira abertura pode demorar, principalmente em jogos grandes. Aguarde.</string>
+    <string name="launch_failed">Não foi possível abrir %1$s.</string>
+    <string name="launch_timeout">%1$s ainda não abriu. Tente de novo.</string>
+    <string name="open_original_missing">O app %1$s não foi encontrado no celular. Instale-o de novo e toque em Abrir. Seus dados no espaço virtual continuam guardados.</string>
+    <string name="background_label">Segundo plano</string>
+    <string name="background_title">Manter funcionando em segundo plano</string>
+    <string name="background_text">Alguns celulares fecham o Virtual GG para economizar bateria. Para reduzir isso, abra as configurações, procure Virtual GG em todos os apps e desative a otimização de bateria. Pode gastar mais bateria.</string>
+    <string name="background_xiaomi">Na Xiaomi, ative também “Início automático” nas configurações do app Virtual GG.</string>
+    <string name="background_open_settings">Abrir configurações</string>
+    <string name="background_open_settings_desc">Abrir as configurações de otimização de bateria do celular</string>
+    <string name="background_dismiss_desc">Agora não. Oculta este aviso e não mostra de novo.</string>
+    <string name="background_open_failed">Não foi possível abrir essa tela. Procure Virtual GG nas configurações de bateria do celular.</string>
+    <string name="err_sync_failed">O espaço virtual não conseguiu ler a versão atual deste app no celular.</string>
 </resources>

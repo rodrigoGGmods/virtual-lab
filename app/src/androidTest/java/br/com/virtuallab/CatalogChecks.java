@@ -11,8 +11,11 @@ import java.nio.charset.StandardCharsets;
 public final class CatalogChecks extends Instrumentation {
     private int passed;
     private final StringBuilder output = new StringBuilder();
-    @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
+    /** With "-e step ..." runs the virtual-space checks instead (motor/testar_atualizacao.sh). */
+    private String step;
+    @Override public void onCreate(Bundle args) { super.onCreate(args); step = args == null ? null : args.getString("step"); start(); }
     @Override public void onStart() {
+        if (step != null) { new SpaceChecks(this, step).run(); return; }
         File sandbox = new File(getTargetContext().getFilesDir(), "catalog-checks");
         try {
             wipe(sandbox); if (!sandbox.mkdirs()) throw new IOException("sandbox unavailable");

@@ -13,6 +13,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.core.system.pm.BPackageManagerService;
 import top.niunaijun.blackbox.core.system.pm.IBPackageManagerService;
 import top.niunaijun.blackbox.entity.pm.InstallResult;
 
@@ -153,8 +154,14 @@ final class VirtualSpace {
             throw new IllegalStateException(VirtualLabApplication.text(R.string.err_install_not_registered));
     }
 
+    /** The APK an app points to is no longer on the phone (removed, or being replaced by the store). Data is kept. */
+    static final class OriginalMissing extends Exception { }
+
     static void launch(String packageName) throws Exception {
-        service();
+        // The store moves the APK on every update; the engine record must follow it before the app opens.
+        int sync = service().syncWithSystem(packageName);
+        if (sync == BPackageManagerService.SYNC_MISSING) throw new OriginalMissing();
+        if (sync == BPackageManagerService.SYNC_FAILED) throw new IllegalStateException(VirtualLabApplication.text(R.string.err_sync_failed));
         if (!BlackBoxCore.get().launchApk(packageName, USER))
             throw new IllegalStateException(VirtualLabApplication.text(R.string.err_no_launcher));
     }

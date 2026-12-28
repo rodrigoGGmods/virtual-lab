@@ -125,4 +125,20 @@
     <string name="no_email_message">रिपोर्ट कॉपी करें और किसी भी ईमेल ऐप या ब्राउज़र से नीचे दिए पते पर भेजें।</string>
     <string name="copy_report">रिपोर्ट कॉपी करें</string>
     <string name="report_copied">रिपोर्ट कॉपी हो गई।</string>
+
+    <!-- 0.19.0: launch screen (overrides the engine texts) and background card -->
+    <string name="launch_opening_desc">%1$s खुल रहा है</string>
+    <string name="launch_slow_hint">पहली बार खुलने में समय लग सकता है, ख़ासकर बड़े गेम में। इंतज़ार करें।</string>
+    <string name="launch_failed">%1$s नहीं खुल सका।</string>
+    <string name="launch_timeout">%1$s अभी तक नहीं खुला। फिर से कोशिश करें।</string>
+    <string name="open_original_missing">%1$s फ़ोन में नहीं मिला। इसे फिर से इंस्टॉल करें और खोलें पर टैप करें। वर्चुअल स्पेस में आपका डेटा सुरक्षित रखा है।</string>
+    <string name="background_label">बैकग्राउंड</string>
+    <string name="background_title">बैकग्राउंड में चालू रखें</string>
+    <string name="background_text">कुछ फ़ोन बैटरी बचाने के लिए Virtual GG को बंद कर देते हैं। इसे कम करने के लिए सेटिंग खोलें, सभी ऐप में Virtual GG ढूँढें और बैटरी ऑप्टिमाइज़ेशन बंद करें। बैटरी ज़्यादा खर्च हो सकती है।</string>
+    <string name="background_xiaomi">Xiaomi पर, Virtual GG की ऐप सेटिंग में “ऑटोस्टार्ट” भी चालू करें।</string>
+    <string name="background_open_settings">सेटिंग खोलें</string>
+    <string name="background_open_settings_desc">फ़ोन की बैटरी ऑप्टिमाइज़ेशन सेटिंग खोलें</string>
+    <string name="background_dismiss_desc">अभी नहीं। यह सूचना छिप जाएगी और फिर नहीं दिखेगी।</string>
+    <string name="background_open_failed">वह स्क्रीन नहीं खुल सकी। फ़ोन की बैटरी सेटिंग में Virtual GG ढूँढें।</string>
+    <string name="err_sync_failed">वर्चुअल स्पेस फ़ोन में इस ऐप का मौजूदा वर्शन नहीं पढ़ सका।</string>
 </resources>

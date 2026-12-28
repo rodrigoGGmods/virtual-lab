@@ -126,4 +126,20 @@
     <string name="no_email_message">Copy the report and send it to the address below from any email app or from the browser.</string>
     <string name="copy_report">Copy report</string>
     <string name="report_copied">Report copied.</string>
+
+    <!-- 0.19.0: launch screen (overrides the engine texts) and background card -->
+    <string name="launch_opening_desc">Opening %1$s</string>
+    <string name="launch_slow_hint">The first launch can take a while, especially for large games. Please wait.</string>
+    <string name="launch_failed">Couldn\'t open %1$s.</string>
+    <string name="launch_timeout">%1$s hasn\'t opened yet. Try again.</string>
+    <string name="open_original_missing">%1$s wasn\'t found on the phone. Install it again and tap Open. Your data in the virtual space is still saved.</string>
+    <string name="background_label">Background</string>
+    <string name="background_title">Keep running in the background</string>
+    <string name="background_text">Some phones close Virtual GG to save battery. To reduce this, open settings, find Virtual GG under all apps and turn off battery optimization. It may use more battery.</string>
+    <string name="background_xiaomi">On Xiaomi, also turn on “Autostart” in Virtual GG\'s app settings.</string>
+    <string name="background_open_settings">Open settings</string>
+    <string name="background_open_settings_desc">Open the phone\'s battery optimization settings</string>
+    <string name="background_dismiss_desc">Not now. Hides this notice and doesn\'t show it again.</string>
+    <string name="background_open_failed">Couldn\'t open that screen. Look for Virtual GG in the phone\'s battery settings.</string>
+    <string name="err_sync_failed">The virtual space couldn\'t read this app\'s current version on the phone.</string>
 </resources>

@@ -126,6 +126,7 @@ final class ErrorReport {
             String crash = recentCrash(context);
             if (crash != null) out.append("Last crash:\n").append(crash.trim()).append("\n\n");
         }
+        out.append("Recent process exits (from Android):\n").append(exits(context)).append('\n');
         out.append("Recent app log (last ").append(LOG_LINES).append(" lines):\n").append(log());
         return redact(out.toString());
     }
@@ -146,6 +147,43 @@ final class ErrorReport {
     static String redact(String text) {
         String masked = EMAIL.matcher(text).replaceAll("[email]");
         return SECRET.matcher(masked).replaceAll("$1$2[redacted]");
+    }
+
+    /**
+     * Why Android ended our processes (engine ":black", guests ":pN"): memory pressure, native crash, frozen screen,
+     * battery manager... Android 11+ keeps this for the app's own processes, so it also explains what happened yesterday.
+     */
+    private static String exits(Context context) {
+        if (Build.VERSION.SDK_INT < 30) return "  (needs Android 11)\n";
+        try {
+            android.app.ActivityManager manager = (android.app.ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+            StringBuilder text = new StringBuilder();
+            for (android.app.ApplicationExitInfo exit : manager.getHistoricalProcessExitReasons(context.getPackageName(), 0, 25))
+                text.append("  ").append(iso(exit.getTimestamp())).append(' ').append(exit.getProcessName())
+                    .append(" reason=").append(exitReason(exit.getReason())).append(" status=").append(exit.getStatus())
+                    .append(" importance=").append(exit.getImportance()).append(" pss=").append(exit.getPss() / 1024).append("MB")
+                    .append(exit.getDescription() == null ? "" : " " + exit.getDescription()).append('\n');
+            return text.length() == 0 ? "  none\n" : text.toString();
+        } catch (Throwable e) { return "  (unavailable: " + e.getClass().getSimpleName() + ")\n"; }
+    }
+
+    private static String exitReason(int reason) {
+        String[] names = {"UNKNOWN", "EXIT_SELF", "SIGNALED", "LOW_MEMORY", "CRASH", "CRASH_NATIVE", "ANR", "INITIALIZATION_FAILURE",
+            "PERMISSION_CHANGE", "EXCESSIVE_RESOURCE_USAGE", "USER_REQUESTED", "USER_STOPPED", "DEPENDENCY_DIED", "OTHER", "FREEZER",
+            "PACKAGE_STATE_CHANGE", "PACKAGE_UPDATED"};
+        return reason >= 0 && reason < names.length ? names[reason] : String.valueOf(reason);
+    }
+
+    /** Up to 0.18.0 the engine copied the whole log to Download/logs, without a limit. Deletes only those files of ours. */
+    static void removeOldLogCopies(Context context) {
+        if (Build.VERSION.SDK_INT < 29 || prefs(context).getBoolean("logCopiesRemoved", false)) return;
+        try {
+            int removed = context.getContentResolver().delete(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                "owner_package_name=? AND relative_path=? AND _display_name LIKE ?",
+                new String[]{context.getPackageName(), "Download/logs/", context.getPackageName() + "_logcat%"});
+            android.util.Log.i("VirtualLab", "Old log copies removed: " + removed);
+            prefs(context).edit().putBoolean("logCopiesRemoved", true).apply();
+        } catch (RuntimeException e) { android.util.Log.w("VirtualLab", "Old log copies not removed", e); }
     }
 
     /** Last lines of this app's own log (Android only lets an app read its own UID). */

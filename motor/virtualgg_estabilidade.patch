@@ -1,0 +1,1104 @@
+diff --git a/Bcore/src/main/AndroidManifest.xml b/Bcore/src/main/AndroidManifest.xml
+index 50d89cc..bfcc712 100644
+--- a/Bcore/src/main/AndroidManifest.xml
++++ b/Bcore/src/main/AndroidManifest.xml
+@@ -531,6 +531,7 @@
+ 
+         <activity
+             android:name=".app.LauncherActivity"
++            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|keyboard|keyboardHidden"
+             android:excludeFromRecents="true"
+             android:theme="@style/LauncherTheme" />
+ 
+diff --git a/Bcore/src/main/aidl/top/niunaijun/blackbox/core/system/pm/IBPackageManagerService.aidl b/Bcore/src/main/aidl/top/niunaijun/blackbox/core/system/pm/IBPackageManagerService.aidl
+index 1613405..e862bc9 100644
+--- a/Bcore/src/main/aidl/top/niunaijun/blackbox/core/system/pm/IBPackageManagerService.aidl
++++ b/Bcore/src/main/aidl/top/niunaijun/blackbox/core/system/pm/IBPackageManagerService.aidl
+@@ -44,6 +44,7 @@ interface IBPackageManagerService {
+     void deleteUser(int userId);
+ 
+     boolean isInstalled(String packageName, int userId);
++    int syncWithSystem(String packageName);
+     List<InstalledPackage> getInstalledPackagesAsUser(int userId);
+     String[] getPackagesForUid(int uid, int userId);
+ }
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java b/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java
+index d0de2dc..bd40d9e 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java
+@@ -83,6 +83,7 @@ public class BlackBoxCore extends ClientConfiguration {
+ 
+     
+     static {
++        final Thread.UncaughtExceptionHandler systemHandler = Thread.getDefaultUncaughtExceptionHandler();
+         try {
+             
+             SimpleCrashFix.installSimpleFix();
+@@ -105,6 +106,22 @@ public class BlackBoxCore extends ClientConfiguration {
+         } catch (Exception e) {
+             Slog.w(TAG, "Failed to install simple crash fix or stack trace filter at class loading: " + e.getMessage());
+         }
++        // VGG: CrashMonitor's handler swallowed every exception without ending the process: a game whose main thread died
++        // stayed as a frozen screen, apparently loading forever, and held its slot. Those now end like in any Android app.
++        // Exceptions in background threads of guests and of the service are still only logged, as before.
++        final Thread.UncaughtExceptionHandler engineHandler = Thread.getDefaultUncaughtExceptionHandler();
++        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
++            boolean background = thread != Looper.getMainLooper().getThread();
++            if (background && !get().isMainProcess() && engineHandler != null) {
++                Slog.e(TAG, "VGG: exception in background thread " + thread.getName(), error);
++                engineHandler.uncaughtException(thread, error);
++                return;
++            }
++            Slog.e(TAG, "VGG: fatal exception in " + thread.getName(), error);
++            if (systemHandler != null) systemHandler.uncaughtException(thread, error);
++            Process.killProcess(Process.myPid());
++            System.exit(10);
++        });
+     }
+     private ProcessType mProcessType;
+     private final Map<String, IBinder> mServices = new HashMap<>();
+@@ -850,7 +867,8 @@ public class BlackBoxCore extends ClientConfiguration {
+         String processName = getProcessName(getContext());
+         if (processName.equals(BlackBoxCore.getHostPkg())) {
+             mProcessType = ProcessType.Main;
+-            startLogcat();
++            // VGG: no startLogcat(). It cleared the log and copied it, unmasked and without a size limit, to
++            // Download/logs for as long as the app lived.
+         } else if (processName.endsWith(getContext().getString(R.string.black_box_service_name))) {
+             mProcessType = ProcessType.Server;
+         } else {
+@@ -1094,6 +1112,7 @@ public class BlackBoxCore extends ClientConfiguration {
+ 
+         Intent launchIntentForPackage = getBPackageManager().getLaunchIntentForPackage(packageName, userId);
+         if (launchIntentForPackage == null) {
++            Slog.w(TAG, "VGG: no launcher activity for " + packageName);
+             return false;
+         }
+         startActivity(launchIntentForPackage, userId);
+@@ -1254,143 +1273,7 @@ public class BlackBoxCore extends ClientConfiguration {
+         return mClientConfiguration.requestInstallPackage(file, userId);
+     }
+ 
+-    private void startLogcat() {
+-        new Thread(() -> {
+-            File logFile = null;
+-            Context context = getContext();
+-            String fileName = context.getPackageName() + "_logcat.txt";
+-            boolean useMediaStore = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
+-            
+-            
+-            logDeviceInfo();
+-            
+-            try {
+-                if (useMediaStore) {
+-                    
+-                    android.content.ContentValues values = new android.content.ContentValues();
+-                    values.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, fileName);
+-                    values.put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain");
+-                    values.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/logs");
+-                    android.net.Uri uri = context.getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+-                    if (uri != null) {
+-                        try (java.io.OutputStream out = context.getContentResolver().openOutputStream(uri)) {
+-                            
+-                            ShellUtils.execCommand("logcat -c", false);
+-                            java.lang.Process process = Runtime.getRuntime().exec("logcat");
+-                            try (java.io.InputStream in = process.getInputStream()) {
+-                                byte[] buffer = new byte[4096];
+-                                int len;
+-                                while ((len = in.read(buffer)) != -1) {
+-                                    out.write(buffer, 0, len);
+-                                }
+-                            }
+-                        }
+-                    }
+-                } else {
+-                    
+-                    File docuentsdir = new File(context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS), "logs");
+-                    if (!docuentsdir.exists()) {
+-                        docuentsdir.mkdirs();
+-                    }
+-                    logFile = new File(docuentsdir, fileName);
+-                    FileUtils.deleteDir(logFile);
+-                    ShellUtils.execCommand("logcat -c", false);
+-                    ShellUtils.execCommand("logcat -f " + logFile.getAbsolutePath(), false);
+-                }
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to save logcat: " + e.getMessage());
+-            }
+-        }).start();
+-    }
+ 
+-    
+-    private void logDeviceInfo() {
+-        try {
+-            Slog.i(TAG, "╔══════════════════════════════════════════════════════════════╗");
+-            Slog.i(TAG, "║                    DEVICE INFORMATION                        ║");
+-            Slog.i(TAG, "╠══════════════════════════════════════════════════════════════╣");
+-            
+-            
+-            Slog.i(TAG, "║ Android Version: " + Build.VERSION.RELEASE);
+-            Slog.i(TAG, "║ SDK Level: " + Build.VERSION.SDK_INT);
+-            Slog.i(TAG, "║ Build ID: " + Build.ID);
+-            Slog.i(TAG, "║ Build Display: " + Build.DISPLAY);
+-            
+-            
+-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+-                Slog.i(TAG, "║ Security Patch: " + Build.VERSION.SECURITY_PATCH);
+-            }
+-            
+-            
+-            Slog.i(TAG, "╠══════════════════════════════════════════════════════════════╣");
+-            Slog.i(TAG, "║ Manufacturer: " + Build.MANUFACTURER);
+-            Slog.i(TAG, "║ Brand: " + Build.BRAND);
+-            Slog.i(TAG, "║ Model: " + Build.MODEL);
+-            Slog.i(TAG, "║ Device: " + Build.DEVICE);
+-            Slog.i(TAG, "║ Product: " + Build.PRODUCT);
+-            Slog.i(TAG, "║ Board: " + Build.BOARD);
+-            Slog.i(TAG, "║ Hardware: " + Build.HARDWARE);
+-            
+-            
+-            Slog.i(TAG, "╠══════════════════════════════════════════════════════════════╣");
+-            Slog.i(TAG, "║ Supported ABIs: " + String.join(", ", Build.SUPPORTED_ABIS));
+-            if (Build.SUPPORTED_32_BIT_ABIS.length > 0) {
+-                Slog.i(TAG, "║ 32-bit ABIs: " + String.join(", ", Build.SUPPORTED_32_BIT_ABIS));
+-            }
+-            if (Build.SUPPORTED_64_BIT_ABIS.length > 0) {
+-                Slog.i(TAG, "║ 64-bit ABIs: " + String.join(", ", Build.SUPPORTED_64_BIT_ABIS));
+-            }
+-            
+-            
+-            Slog.i(TAG, "╠══════════════════════════════════════════════════════════════╣");
+-            Slog.i(TAG, "║ Fingerprint: " + Build.FINGERPRINT);
+-            Slog.i(TAG, "║ Type: " + Build.TYPE);
+-            Slog.i(TAG, "║ Tags: " + Build.TAGS);
+-            
+-            
+-            try {
+-                Runtime runtime = Runtime.getRuntime();
+-                long maxMem = runtime.maxMemory() / (1024 * 1024);
+-                long totalMem = runtime.totalMemory() / (1024 * 1024);
+-                long freeMem = runtime.freeMemory() / (1024 * 1024);
+-                Slog.i(TAG, "╠══════════════════════════════════════════════════════════════╣");
+-                Slog.i(TAG, "║ Max Heap: " + maxMem + " MB");
+-                Slog.i(TAG, "║ Total Heap: " + totalMem + " MB");
+-                Slog.i(TAG, "║ Free Heap: " + freeMem + " MB");
+-                Slog.i(TAG, "║ Used Heap: " + (totalMem - freeMem) + " MB");
+-            } catch (Exception e) {
+-                Slog.w(TAG, "║ Memory info unavailable: " + e.getMessage());
+-            }
+-            
+-            
+-            try {
+-                Context context = getContext();
+-                if (context != null) {
+-                    Slog.i(TAG, "╠══════════════════════════════════════════════════════════════╣");
+-                    Slog.i(TAG, "║ Package: " + context.getPackageName());
+-                    android.content.pm.PackageInfo pInfo = context.getPackageManager()
+-                            .getPackageInfo(context.getPackageName(), 0);
+-                    Slog.i(TAG, "║ App Version: " + pInfo.versionName);
+-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+-                        Slog.i(TAG, "║ Version Code: " + pInfo.getLongVersionCode());
+-                    } else {
+-                        Slog.i(TAG, "║ Version Code: " + pInfo.versionCode);
+-                    }
+-                }
+-            } catch (Exception e) {
+-                Slog.w(TAG, "║ App info unavailable: " + e.getMessage());
+-            }
+-            
+-            
+-            Slog.i(TAG, "╠══════════════════════════════════════════════════════════════╣");
+-            Slog.i(TAG, "║ Timestamp: " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", 
+-                    java.util.Locale.getDefault()).format(new java.util.Date()));
+-            Slog.i(TAG, "╚══════════════════════════════════════════════════════════════╝");
+-            
+-        } catch (Exception e) {
+-            Slog.e(TAG, "Failed to log device info: " + e.getMessage());
+-        }
+-    }
+ 
+     @SuppressWarnings("deprecation")
+     private static String getProcessName(Context context) {
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/app/LauncherActivity.java b/Bcore/src/main/java/top/niunaijun/blackbox/app/LauncherActivity.java
+index a1956f6..803ae8f 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/app/LauncherActivity.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/app/LauncherActivity.java
+@@ -6,6 +6,10 @@ import android.content.pm.PackageInfo;
+ import android.content.pm.PackageManager;
+ import android.graphics.drawable.Drawable;
+ import android.os.Bundle;
++import android.os.Handler;
++import android.os.Looper;
++import android.view.View;
++import android.widget.Toast;
+ 
+ import androidx.annotation.Nullable;
+ 
+@@ -24,7 +28,18 @@ public class LauncherActivity extends Activity {
+     public static final String KEY_INTENT = "launch_intent";
+     public static final String KEY_PKG = "launch_pkg";
+     public static final String KEY_USER_ID = "launch_user_id";
++    private static final long SLOW_HINT_MS = 15000;
++    private static final long TIMEOUT_MS = 60000;
+     private boolean isRunning = false;
++    private final Handler mHandler = new Handler(Looper.getMainLooper());
++    private String mAppName = "";
++
++    /** VGG: upstream only logged a failed launch and left this screen on forever. Silent once it is covered. */
++    private void closeWith(int message) {
++        if (isRunning || isFinishing()) return;
++        Toast.makeText(getApplicationContext(), getString(message, mAppName), Toast.LENGTH_LONG).show();
++        finish();
++    }
+ 
+     public static void launch(Intent intent, int userId) {
+         try {
+@@ -89,18 +104,14 @@ public class LauncherActivity extends Activity {
+             } catch (Exception e) {
+                 Slog.w(TAG, "Failed to load app icon or name for " + packageName + ": " + e.getMessage());
+             }
++            mAppName = appName;
+             setContentView(R.layout.activity_launcher);
+             ImageView iconView = findViewById(R.id.iv_icon);
+             TextView nameView = findViewById(R.id.tv_app_name);
+-            if (nameView != null) {
+-                nameView.setText(appName);
+-                nameView.setAlpha(0f);
+-                nameView.animate()
+-                    .alpha(1f)
+-                    .setDuration(500)
+-                    .setStartDelay(200)
+-                    .start();
+-            }
++            nameView.setText(appName);
++            findViewById(R.id.pb_opening).setContentDescription(getString(R.string.launch_opening_desc, appName));
++            mHandler.postDelayed(() -> findViewById(R.id.tv_slow_hint).setVisibility(View.VISIBLE), SLOW_HINT_MS);
++            mHandler.postDelayed(() -> closeWith(R.string.launch_timeout), TIMEOUT_MS);
+             if (iconView != null && drawable != null) {
+                 iconView.setImageDrawable(drawable);
+                 iconView.setScaleX(0.7f);
+@@ -182,29 +193,27 @@ public class LauncherActivity extends Activity {
+                 Thread.sleep(100);
+                 
+                 
+-                BlackBoxCore.getBActivityManager().startActivity(launchIntent, userId);
+-                
+-                Slog.d(TAG, "App launch initiated successfully");
++                if (!BlackBoxCore.getBActivityManager().startActivity(launchIntent, userId)) {
++                    runOnUiThread(() -> closeWith(R.string.launch_failed));
++                }
+             } catch (Exception e) {
+                 Slog.e(TAG, "Error launching app", e);
+-                
+-                
+-                runOnUiThread(() -> {
+-                    try {
+-                        
+-                        Slog.e(TAG, "Failed to launch app: " + e.getMessage());
+-                    } catch (Exception uiException) {
+-                        Slog.e(TAG, "Error showing error message", uiException);
+-                    }
+-                });
++                runOnUiThread(() -> closeWith(R.string.launch_failed));
+             }
+         }, "AppLaunchThread").start();
+     }
+ 
++    @Override
++    protected void onDestroy() {
++        mHandler.removeCallbacksAndMessages(null);
++        super.onDestroy();
++    }
++
+     @Override
+     protected void onPause() {
+         super.onPause();
+         isRunning = true;
++        mHandler.removeCallbacksAndMessages(null);
+     }
+ 
+     @Override
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/BProcessManagerService.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/BProcessManagerService.java
+index b699bcb..2cb090e 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/BProcessManagerService.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/BProcessManagerService.java
+@@ -22,6 +22,7 @@ import java.util.Set;
+ import top.niunaijun.blackbox.BlackBoxCore;
+ import top.niunaijun.blackbox.core.IBActivityThread;
+ import top.niunaijun.blackbox.core.env.BEnvironment;
++import top.niunaijun.blackbox.core.system.am.BActivityManagerService;
+ import top.niunaijun.blackbox.core.system.notification.BNotificationManagerService;
+ import top.niunaijun.blackbox.core.system.pm.BPackageManagerService;
+ import top.niunaijun.blackbox.core.system.user.BUserHandle;
+@@ -41,6 +42,8 @@ public class BProcessManagerService implements ISystemService {
+     private final Map<Integer, Map<String, ProcessRecord>> mProcessMap = new HashMap<>();
+     private final List<ProcessRecord> mPidsSelfLocked = new ArrayList<>();
+     private final Object mProcessLock = new Object();
++    /** VGG: guest slot -> process name of guests started by a previous life of this service. */
++    private final Map<Integer, String> mOrphans = new java.util.concurrent.ConcurrentHashMap<>();
+ 
+     public static BProcessManagerService get() {
+         return sBProcessManagerService;
+@@ -51,6 +54,7 @@ public class BProcessManagerService implements ISystemService {
+         if (info == null)
+             return null;
+         ProcessRecord app;
++        boolean adopted = false;
+         int buid = BUserHandle.getUid(userId, BPackageManagerService.get().getAppId(packageName));
+         synchronized (mProcessLock) {
+             Map<String, ProcessRecord> bProcess = mProcessMap.get(buid);
+@@ -62,17 +66,23 @@ public class BProcessManagerService implements ISystemService {
+                 app = bProcess.get(processName);
+                 if (app != null) {
+                     if (app.initLock != null) {
+-                        app.initLock.block();
++                        app.initLock.block(10000);
+                     }
+-                    if (app.bActivityThread != null) {
++                    if (app.bActivityThread != null && app.bActivityThread.asBinder().isBinderAlive()) {
+                         return app;
+                     }
++                    // VGG: dead or half-started process: forget it and start a new one.
++                    bProcess.remove(processName);
++                    mPidsSelfLocked.remove(app);
++                    app.kill();
+                 }
+-                bpid = getUsingBPidL();
++                bpid = takeOrphan(processName);
++                adopted = bpid != -1;
++                if (!adopted) bpid = getUsingBPidL();
+                 Slog.d(TAG, "init bUid = " + buid + ", bPid = " + bpid);
+             }
+             if (bpid == -1) {
+-                throw new RuntimeException("No processes available");
++                throw new IllegalStateException("No processes available");  // VGG: this type crosses the binder
+             }
+             app = new ProcessRecord(info, processName);
+             app.uid = Process.myUid();
+@@ -92,6 +102,8 @@ public class BProcessManagerService implements ISystemService {
+                 bProcess.remove(processName);
+                 mPidsSelfLocked.remove(app);
+                 app = null;
++                // An old guest that does not answer would only block its slot; the next launch starts clean.
++                if (adopted) killSlot(bpid);
+             } else {
+                 app.pid = getPid(BlackBoxCore.getContext(), ProxyManifest.getProcessName(app.bpid));
+             }
+@@ -151,7 +163,16 @@ public class BProcessManagerService implements ISystemService {
+         AppConfig appConfig = record.getClientConfig();
+         Bundle bundle = new Bundle();
+         bundle.putParcelable(AppConfig.KEY, appConfig);
+-        Bundle init = ProviderCall.callSafely(record.getProviderAuthority(), "_Black_|_init_process_", null, bundle);
++        // VGG: a null answer used to throw here and leave a record whose lock never opened, so every later launch of
++        // the app waited forever.
++        Bundle init;
++        try {
++            init = ProviderCall.callSafely(record.getProviderAuthority(), "_Black_|_init_process_", null, bundle);
++        } catch (Throwable e) {
++            Slog.e(TAG, "VGG: guest process did not start: " + record.processName, e);
++            return false;
++        }
++        if (init == null) return false;
+         IBinder appThread = BundleCompat.getBinder(init, "_Black_|_client_");
+         if (appThread == null || !appThread.isBinderAlive()) {
+             return false;
+@@ -175,6 +196,8 @@ public class BProcessManagerService implements ISystemService {
+                     Log.d(TAG, "App Died: " + app.processName);
+                     appThread.unlinkToDeath(this, 0);
+                     onProcessDie(app);
++                    // Outside mProcessLock: launches take the activity stack first and the process lock after.
++                    BActivityManagerService.get().onProcessDied(app);
+                 }
+             }, 0);
+         } catch (RemoteException e) {
+@@ -193,7 +216,7 @@ public class BProcessManagerService implements ISystemService {
+         synchronized (mProcessLock) {
+             record.kill();
+             Map<String, ProcessRecord> process = mProcessMap.get(record.buid);
+-            if (process != null) {
++            if (process != null && process.get(record.processName) == record) {
+                 process.remove(record.processName);
+                 if (process.isEmpty()) {
+                     mProcessMap.remove(record.buid);
+@@ -201,7 +224,8 @@ public class BProcessManagerService implements ISystemService {
+             }
+             mPidsSelfLocked.remove(record);
+ 
+-            removeProc(record);
++            ProcessRecord slotUser = findProcessByBPid(record.bpid);
++            if (slotUser == null) removeProc(record);  // VGG: the slot may already belong to a new process
+             BNotificationManagerService.get().deletePackageNotification(record.getPackageName(), record.userId);
+         }
+     }
+@@ -219,6 +243,7 @@ public class BProcessManagerService implements ISystemService {
+ 
+     public void killAllByPackageName(String packageName) {
+         synchronized (mProcessLock) {
++            killOrphans(packageName);
+             synchronized (mPidsSelfLocked) {
+                 List<ProcessRecord> tmp = new ArrayList<>(mPidsSelfLocked);
+                 int appId = BPackageManagerService.get().getAppId(packageName);
+@@ -238,6 +263,7 @@ public class BProcessManagerService implements ISystemService {
+ 
+     public void killPackageAsUser(String packageName, int userId) {
+         synchronized (mProcessLock) {
++            killOrphans(packageName);
+             int buid = BUserHandle.getUid(userId, BPackageManagerService.get().getAppId(packageName));
+             Map<String, ProcessRecord> process = mProcessMap.get(buid);
+             if (process == null)
+@@ -286,6 +312,55 @@ public class BProcessManagerService implements ISystemService {
+         }
+     }
+ 
++    private ProcessRecord findProcessByBPid(int bpid) {
++        for (ProcessRecord record : mPidsSelfLocked) if (record.bpid == bpid) return record;
++        return null;
++    }
++
++    /**
++     * VGG: the phone may kill the service process alone. Guests it had started stay alive but unknown to the new service;
++     * opening the same app again would then run it twice over the same data. The living one is taken over instead.
++     */
++    private int takeOrphan(String processName) {
++        for (Map.Entry<Integer, String> orphan : new HashMap<>(mOrphans).entrySet()) {
++            if (!processName.equals(orphan.getValue())) continue;
++            int slot = orphan.getKey();
++            mOrphans.remove(slot);
++            if (findProcessByBPid(slot) != null) continue;
++            if (getPid(BlackBoxCore.getContext(), ProxyManifest.getProcessName(slot)) > 0) {
++                Slog.i(TAG, "VGG: taking over " + processName + " in slot " + slot);
++                return slot;
++            }
++        }
++        return -1;
++    }
++
++    private void killOrphans(String packageName) {
++        for (Map.Entry<Integer, String> orphan : new HashMap<>(mOrphans).entrySet()) {
++            String name = orphan.getValue();
++            if (!name.equals(packageName) && !name.startsWith(packageName + ":")) continue;
++            mOrphans.remove(orphan.getKey());
++            if (findProcessByBPid(orphan.getKey()) == null) killSlot(orphan.getKey());
++        }
++    }
++
++    private void killSlot(int slot) {
++        int pid = getPid(BlackBoxCore.getContext(), ProxyManifest.getProcessName(slot));
++        if (pid > 0) Process.killProcess(pid);
++    }
++
++    private void rememberOrphans() {
++        File[] slots = BEnvironment.getProcDir().listFiles();
++        if (slots == null) return;
++        for (File slot : slots) {
++            try {
++                File cmdline = new File(slot, "cmdline");
++                if (cmdline.isFile()) mOrphans.put(Integer.parseInt(slot.getName()), new String(FileUtils.toByteArray(cmdline)));
++            } catch (Exception ignored) {
++            }
++        }
++    }
++
+     private static String getProcessName(Context context, int pid) {
+         String processName = null;
+         ActivityManager am = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+@@ -330,6 +405,12 @@ public class BProcessManagerService implements ISystemService {
+ 
+     @Override
+     public void systemReady() {
+-        FileUtils.deleteDir(BEnvironment.getProcDir());
++        rememberOrphans();
++        // Slots of living orphans keep their file: their /proc/self/cmdline points to it.
++        for (Integer slot : new ArrayList<>(mOrphans.keySet())) {
++            if (getPid(BlackBoxCore.getContext(), ProxyManifest.getProcessName(slot)) > 0) continue;
++            mOrphans.remove(slot);
++            FileUtils.deleteDir(BEnvironment.getProcDir(slot));
++        }
+     }
+ }
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/am/ActivityStack.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/am/ActivityStack.java
+index 7d31655..ecc60d3 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/am/ActivityStack.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/am/ActivityStack.java
+@@ -271,7 +271,8 @@ public class ActivityStack {
+         ProxyActivityRecord stubRecord = new ProxyActivityRecord(userId, info, intent, record);
+         ProcessRecord targetApp = BProcessManagerService.get().startProcessLocked(info.packageName, info.processName, userId, -1, Binder.getCallingPid());
+         if (targetApp == null) {
+-            throw new RuntimeException("Unable to create process, name:" + info.name);
++            // VGG: IllegalStateException crosses the binder; a plain RuntimeException was lost and the splash hung.
++            throw new IllegalStateException("Unable to create process, name:" + info.name);
+         }
+         return getStartStubActivityIntentInner(intent, targetApp.bpid, userId, stubRecord, info);
+     }
+@@ -426,7 +427,7 @@ public class ActivityStack {
+     private TaskRecord findTaskRecordByTaskAffinityLocked(int userId, String taskAffinity) {
+         synchronized (mTasks) {
+             for (TaskRecord next : mTasks.values()) {
+-                if (userId == next.userId && next.taskAffinity.equals(taskAffinity))
++                if (userId == next.userId && next.taskAffinity.equals(taskAffinity) && !next.needNewTask())
+                     return next;
+             }
+             return null;
+@@ -508,6 +509,30 @@ public class ActivityStack {
+         }
+     }
+ 
++    /**
++     * VGG: when the system closes a game in the background its task stays in the recents list. Upstream kept treating
++     * those dead screens as open, so "Open" only brought an empty task to the front. Marking them finished makes the
++     * next launch start the app again.
++     */
++    void onProcessDied(ProcessRecord process) {
++        synchronized (mTasks) {
++            java.util.Iterator<TaskRecord> tasks = mTasks.values().iterator();
++            while (tasks.hasNext()) {
++                TaskRecord task = tasks.next();
++                boolean changed = false;
++                for (int i = task.activities.size() - 1; i >= 0; i--) {
++                    ActivityRecord activity = task.activities.get(i);
++                    if (activity.processRecord != process) continue;
++                    activity.finished = true;
++                    task.activities.remove(i);
++                    changed = true;
++                }
++                // An empty task left here would hide the new task of the same app from the lookup below.
++                if (changed && task.activities.isEmpty()) tasks.remove();
++            }
++        }
++    }
++
+     public String getCallingPackage(IBinder token, int userId) {
+         synchronized (mTasks) {
+             synchronizeTasks();
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/am/BActivityManagerService.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/am/BActivityManagerService.java
+index 6ef4967..a639527 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/am/BActivityManagerService.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/am/BActivityManagerService.java
+@@ -332,6 +332,14 @@ public class BActivityManagerService extends IBActivityManagerService.Stub imple
+         BProcessManagerService.get().restartAppProcess(packageName, processName, userId);
+     }
+ 
++    /** VGG: forgets the screens of a dead guest process; see ActivityStack.onProcessDied. */
++    public void onProcessDied(ProcessRecord process) {
++        UserSpace userSpace = getOrCreateSpaceLocked(process.userId);
++        synchronized (userSpace.mStack) {
++            userSpace.mStack.onProcessDied(process);
++        }
++    }
++
+     @Override
+     public void startActivity(Intent intent, int userId) {
+         UserSpace userSpace = getOrCreateSpaceLocked(userId);
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/BPackageManagerService.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/BPackageManagerService.java
+index 06bdceb..a6c78c4 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/BPackageManagerService.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/BPackageManagerService.java
+@@ -63,6 +63,12 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
+     final Map<String, BPackageSettings> mPackages = mSettings.mPackages;
+     final Object mInstallLock = new Object();
+ 
++    public static final int SYNC_OK = 0;
++    public static final int SYNC_UPDATED = 1;
++    public static final int SYNC_MISSING = 2;
++    public static final int SYNC_UNKNOWN = 3;
++    public static final int SYNC_FAILED = 4;
++
+     public static BPackageManagerService get() {
+         return sService;
+     }
+@@ -86,8 +92,19 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
+         public void onReceive(Context context, Intent intent) {
+             String action = intent.getAction();
+             if (!TextUtils.isEmpty(action)) {
+-                if ("android.intent.action.PACKAGE_ADDED".equals(action) || "android.intent.action.PACKAGE_REMOVED".equals(action)) {
+-                    mSettings.scanPackage();
++                // VGG: upstream rescanned (and could delete) every app here, on the main thread, without telling the
++                // component resolver. Only the changed app matters, and a removal never touches the space.
++                Uri data = intent.getData();
++                String changed = data == null ? null : data.getSchemeSpecificPart();
++                if ("android.intent.action.PACKAGE_ADDED".equals(action) && changed != null) {
++                    new Thread(() -> {
++                        try {
++                            // A running game is left alone; opening it again picks up the new version.
++                            if (BProcessManagerService.get().getPackageProcessAsUser(changed, 0).isEmpty()) syncWithSystem(changed);
++                        } catch (Throwable e) {
++                            Slog.w(TAG, "VGG: sync after update failed: " + changed, e);
++                        }
++                    }, "vgg-package-sync").start();
+                 }
+             }
+         }
+@@ -602,6 +619,36 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
+         }
+     }
+ 
++    /**
++     * VGG: makes the record of an app follow the APK installed on the phone. The store moves the APK on every update, so
++     * this runs before each launch. Returns SYNC_OK, SYNC_UPDATED, SYNC_MISSING (APK not on the phone), SYNC_UNKNOWN
++     * (not in the space) or SYNC_FAILED (the new APK could not be read).
++     */
++    @Override
++    public int syncWithSystem(String packageName) {
++        synchronized (mInstallLock) {
++            BPackageSettings ps;
++            synchronized (mPackages) {
++                ps = mPackages.get(packageName);
++            }
++            if (ps == null) return SYNC_UNKNOWN;
++            if (!ps.installOption.isFlag(InstallOption.FLAG_SYSTEM))
++                return new File(ps.pkg.baseCodePath).isFile() ? SYNC_OK : SYNC_MISSING;
++            try {
++                BPackage previous = mSettings.refreshFromSystem(ps);
++                if (previous == null) return SYNC_OK;
++                mComponentResolver.removeAllComponents(previous);
++                mComponentResolver.addAllComponents(ps.pkg);
++                return SYNC_UPDATED;
++            } catch (PackageManager.NameNotFoundException e) {
++                return SYNC_MISSING;
++            } catch (Exception e) {
++                Slog.e(TAG, "VGG: sync failed: " + packageName, e);
++                return SYNC_FAILED;
++            }
++        }
++    }
++
+     @Override
+     public boolean isInstalled(String packageName, int userId) {
+         if (!sUserManager.exists(userId)) return false;
+@@ -716,9 +763,19 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
+                 bPackageSettings.setInstalled(true, userId);
+                 bPackageSettings.save();
+             }
+-            mComponentResolver.removeAllComponents(bPackageSettings.pkg);
+-            mComponentResolver.addAllComponents(bPackageSettings.pkg);
++            // VGG: register the components of the record that stays in mPackages, not of a discarded twin.
++            BPackageSettings replaced;
++            synchronized (mPackages) {
++                replaced = mPackages.get(aPackage.packageName);
++            }
+             mSettings.scanPackage(aPackage.packageName);
++            BPackageSettings loaded;
++            synchronized (mPackages) {
++                loaded = mPackages.get(aPackage.packageName);
++            }
++            if (replaced != null) mComponentResolver.removeAllComponents(replaced.pkg);
++            mComponentResolver.removeAllComponents(loaded.pkg);
++            mComponentResolver.addAllComponents(loaded.pkg);
+             onPackageInstalled(bPackageSettings.pkg.packageName, userId);
+             return result;
+         } catch (Throwable t) {
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/Settings.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/Settings.java
+index 33edc28..2422f6b 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/Settings.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/Settings.java
+@@ -1,8 +1,9 @@
+ package top.niunaijun.blackbox.core.system.pm;
+ 
+-import android.content.pm.PackageInfo;
++import android.content.pm.ApplicationInfo;
+ import android.content.pm.PackageManager;
+ import android.content.pm.PackageParser;
++import android.os.Build;
+ import android.os.Parcel;
+ import android.os.Process;
+ import android.util.ArrayMap;
+@@ -18,7 +19,6 @@ import java.util.Set;
+ import top.niunaijun.blackbox.BlackBoxCore;
+ import top.niunaijun.blackbox.core.env.BEnvironment;
+ import top.niunaijun.blackbox.core.system.BProcessManagerService;
+-import top.niunaijun.blackbox.core.system.user.BUserHandle;
+ import top.niunaijun.blackbox.entity.pm.InstallOption;
+ import top.niunaijun.blackbox.utils.FileUtils;
+ import top.niunaijun.blackbox.utils.Slog;
+@@ -32,6 +32,9 @@ import top.niunaijun.blackbox.utils.compat.PackageParserCompat;
+     private final Map<String, Integer> mAppIds = new HashMap<>();
+     private final Map<String, SharedUserSetting> mSharedUsers = SharedUserSetting.sSharedUsers;
+     private int mCurrUid = 0;
++    /** VGG: while loading, uid.conf is not written, because that drops the ids of apps not loaded yet. */
++    private boolean mScanning;
++    private static final String ANDROID_BUILD = Build.VERSION.SDK_INT + " " + Build.VERSION.INCREMENTAL;
+ 
+     public Settings() {
+         synchronized (mPackages) {
+@@ -101,7 +104,7 @@ import top.niunaijun.blackbox.utils.compat.PackageParserCompat;
+         
+         Integer integer = mAppIds.get(obj.pkg.packageName);
+         if (integer != null)
+-            return integer;
++            return Process.FIRST_APPLICATION_UID + integer;  // VGG: same id as on the first install
+ 
+         if (mCurrUid >= Process.LAST_APPLICATION_UID) {
+             return -1;
+@@ -112,6 +115,7 @@ import top.niunaijun.blackbox.utils.compat.PackageParserCompat;
+     }
+ 
+     private void saveUidLP() {
++        if (mScanning) return;
+         Parcel parcel = Parcel.obtain();
+         FileOutputStream fileOutputStream = null;
+         AtomicFile atomicFile = new AtomicFile(BEnvironment.getUidConf());
+@@ -178,12 +182,23 @@ import top.niunaijun.blackbox.utils.compat.PackageParserCompat;
+             File appRootDir = BEnvironment.getAppRootDir();
+             FileUtils.mkdirs(appRootDir);
+             File[] apps = appRootDir.listFiles();
++            if (apps == null) return;
++            mScanning = true;
+             for (File app : apps) {
+                 if (!app.isDirectory()) {
+                     continue;
+                 }
+                 scanPackage(app.getName());
+             }
++            mScanning = false;
++            // Ids live in each record too; a lost uid.conf must not hand the same id to two apps.
++            for (BPackageSettings settings : mPackages.values()) {
++                int id = settings.appId - Process.FIRST_APPLICATION_UID;
++                if (id <= 0 || settings.pkg.mSharedUserId != null) continue;
++                mAppIds.put(settings.pkg.packageName, id);
++                mCurrUid = Math.max(mCurrUid, id);
++            }
++            saveUidLP();
+         }
+     }
+ 
+@@ -193,54 +208,145 @@ import top.niunaijun.blackbox.utils.compat.PackageParserCompat;
+         }
+     }
+ 
++    /**
++     * VGG: loads one package record. Upstream deleted the app from the space on ANY failure here, including the
++     * moments when the phone's copy is being updated by the store, was removed, or package.conf (a raw Parcel, whose
++     * layout is not stable across Android versions) could not be read after a system update.
++     */
+     private void updatePackageLP(File app) {
+         String packageName = app.getName();
+-        Parcel packageSettingsIn = Parcel.obtain();
+         File packageConf = BEnvironment.getPackageConf(packageName);
++        // package.conf is a raw Parcel: after a system update rebuild it from the APK, one app at a time, instead of
++        // trusting it. The mark is per app, so an interrupted start continues where it stopped.
++        File mark = new File(app, "android-build.txt");
++        boolean sameAndroid = true;
+         try {
+-            byte[] bPackageSettingsBytes = FileUtils.toByteArray(packageConf);
+-
+-            packageSettingsIn.unmarshall(bPackageSettingsBytes, 0, bPackageSettingsBytes.length);
+-            packageSettingsIn.setDataPosition(0);
+-
+-            BPackageSettings bPackageSettings = new BPackageSettings(packageSettingsIn);
+-            bPackageSettings.pkg.mExtras = bPackageSettings;
+-            if (bPackageSettings.installOption.isFlag(InstallOption.FLAG_SYSTEM)) {
+-                PackageInfo packageInfo = BlackBoxCore.getPackageManager().getPackageInfo(packageName, PackageManager.GET_META_DATA);
+-                String currPackageSourcePath = packageInfo.applicationInfo.sourceDir;
+-                if (!currPackageSourcePath.equals(bPackageSettings.pkg.baseCodePath)) {
+-                    
+-                    BProcessManagerService.get().killAllByPackageName(bPackageSettings.pkg.packageName);
+-                    BPackageSettings newPkg = reInstallBySystem(packageInfo, bPackageSettings.installOption);
+-                    bPackageSettings.pkg = newPkg.pkg;
++            if (mark.isFile()) sameAndroid = ANDROID_BUILD.equals(new String(FileUtils.toByteArray(mark), "UTF-8").trim());
++        } catch (Exception ignored) {
++        }
++        boolean current = true;
++        BPackageSettings settings = sameAndroid ? readPackageConf(packageName, packageConf) : null;
++        if (settings == null) {
++            if (!packageConf.exists()) {
++                // Only an interrupted install has a folder without a record: nothing to keep.
++                Slog.w(TAG, "VGG: unfinished install removed: " + packageName);
++                FileUtils.deleteDir(app);
++                return;
++            }
++            try {
++                settings = rebuildPackage(packageName);
++                settings.save();
++            } catch (Throwable e) {
++                current = false;
++                settings = sameAndroid ? null : readPackageConf(packageName, packageConf);
++                if (settings == null) {
++                    // Keep the files: the next start (or adding the app again) can still recover them.
++                    Slog.e(TAG, "VGG: could not load " + packageName + "; files kept", e);
++                    return;
+                 }
++            }
++        }
++        if (current && (!sameAndroid || !mark.isFile())) {
++            try {
++                FileUtils.writeToFile(ANDROID_BUILD.getBytes("UTF-8"), mark);
++            } catch (Exception e) {
++                Slog.w(TAG, "VGG: could not write " + mark, e);
++            }
++        }
++        mPackages.put(packageName, settings);
++        try {
++            if (settings.installOption.isFlag(InstallOption.FLAG_SYSTEM)) {
++                refreshFromSystem(settings);
+             } else {
+-                bPackageSettings.pkg.applicationInfo = PackageManagerCompat.generateApplicationInfo(bPackageSettings.pkg, 0, BPackageUserState.create(), 0);
++                settings.pkg.applicationInfo = PackageManagerCompat.generateApplicationInfo(settings.pkg, 0, BPackageUserState.create(), 0);
+             }
+-            bPackageSettings.save();
+-            mPackages.put(bPackageSettings.pkg.packageName, bPackageSettings);
+-            Slog.d(TAG, "loaded Package: " + packageName);
++        } catch (PackageManager.NameNotFoundException e) {
++            Slog.w(TAG, "VGG: " + packageName + " is not on the phone right now; record kept");
+         } catch (Throwable e) {
+-            e.printStackTrace();
+-            
+-            FileUtils.deleteDir(app);
+-            removePackage(packageName);
+-            BProcessManagerService.get().killAllByPackageName(packageName);
+-            BPackageManagerService.get().onPackageUninstalled(packageName, true, BUserHandle.USER_ALL);
+-            Slog.d(TAG, "bad Package: " + packageName);
++            Slog.e(TAG, "VGG: could not refresh " + packageName + "; record kept", e);
++        }
++        Slog.d(TAG, "loaded Package: " + packageName);
++    }
++
++    private BPackageSettings readPackageConf(String packageName, File conf) {
++        Parcel in = Parcel.obtain();
++        try {
++            byte[] bytes = new AtomicFile(conf).readFully();
++            in.unmarshall(bytes, 0, bytes.length);
++            in.setDataPosition(0);
++            BPackageSettings settings = new BPackageSettings(in);
++            if (settings.pkg == null || settings.installOption == null || !packageName.equals(settings.pkg.packageName))
++                throw new IllegalStateException("record does not match " + packageName);
++            settings.pkg.mExtras = settings;
++            settings.pkg.installOption = settings.installOption;
++            return settings;
++        } catch (Throwable e) {
++            Slog.w(TAG, "VGG: unreadable record for " + packageName + ": " + e);
++            return null;
+         } finally {
+-            packageSettingsIn.recycle();
++            in.recycle();
++        }
++    }
++
++    /** VGG: rebuilds the record from the APK itself; the app's data folders are not touched. */
++    private BPackageSettings rebuildPackage(String packageName) throws Exception {
++        File ownCopy = BEnvironment.getBaseApkDir(packageName);
++        boolean stored = ownCopy.isFile();
++        String source;
++        ApplicationInfo systemInfo = null;
++        if (stored) {
++            source = ownCopy.getAbsolutePath();
++        } else {
++            systemInfo = BlackBoxCore.getPackageManager().getPackageInfo(packageName, 0).applicationInfo;
++            source = systemInfo.sourceDir;
++        }
++        PackageParser.Package parsed = parserApk(source);
++        if (parsed == null || !packageName.equals(parsed.packageName)) throw new IllegalStateException("parser apk error: " + source);
++        if (systemInfo != null) parsed.applicationInfo = systemInfo;
++        BPackageSettings settings = getPackageLPw(packageName, parsed, stored ? InstallOption.installByStorage() : InstallOption.installBySystem());
++        boolean anyUser = false;
++        File[] users = BEnvironment.getUserDir(0).getParentFile().listFiles();
++        if (users != null) for (File user : users) {
++            if (!user.getName().matches("\\d+") || !new File(user, packageName).isDirectory()) continue;
++            settings.setInstalled(true, Integer.parseInt(user.getName()));
++            anyUser = true;
+         }
++        if (!anyUser) settings.setInstalled(true, 0);
++        Slog.i(TAG, "VGG: rebuilt record of " + packageName + " from " + source);
++        return settings;
+     }
+ 
+-    private BPackageSettings reInstallBySystem(PackageInfo systemPackageInfo, InstallOption option) throws Exception {
+-        Slog.d(TAG, "reInstallBySystem: " + systemPackageInfo.packageName);
+-        PackageParser.Package aPackage = parserApk(systemPackageInfo.applicationInfo.sourceDir);
+-        if (aPackage == null) {
+-            throw new RuntimeException("parser apk error.");
++    /** VGG: true when the phone now holds another APK (update, reinstall, move) than the one in the record. */
++    static boolean isOutdated(BPackageSettings settings, ApplicationInfo system) {
++        return !system.sourceDir.equals(settings.pkg.baseCodePath) || !new File(settings.pkg.baseCodePath).exists();
++    }
++
++    /**
++     * VGG: points the record at the phone's current APK. Returns the replaced package (whose components must leave the
++     * resolver), or null when nothing changed. Id, users and data are preserved.
++     */
++    BPackage refreshFromSystem(BPackageSettings settings) throws Exception {
++        String packageName = settings.pkg.packageName;
++        ApplicationInfo system = BlackBoxCore.getPackageManager().getPackageInfo(packageName, PackageManager.GET_META_DATA).applicationInfo;
++        if (!isOutdated(settings, system)) return null;
++        PackageParser.Package parsed = parserApk(system.sourceDir);
++        if (parsed == null) throw new IllegalStateException("parser apk error: " + system.sourceDir);
++        parsed.applicationInfo = system;
++        BPackage updated = new BPackage(parsed);
++        updated.installOption = settings.installOption;
++        // Upstream linked the new package to throwaway settings without users, so its activities looked "not installed"
++        // and the app could not be opened until the service restarted again.
++        updated.mExtras = settings;
++        updated.applicationInfo = PackageManagerCompat.generateApplicationInfo(updated, 0, BPackageUserState.create(), 0);
++        BProcessManagerService.get().killAllByPackageName(packageName);
++        BPackage previous;
++        synchronized (mPackages) {
++            previous = settings.pkg;
++            settings.pkg = updated;
++            settings.save();
+         }
+-        aPackage.applicationInfo = BlackBoxCore.getPackageManager().getPackageInfo(aPackage.packageName, 0).applicationInfo;
+-        return getPackageLPw(aPackage.packageName, aPackage, option);
++        Slog.i(TAG, "VGG: " + packageName + " now uses " + system.sourceDir);
++        return previous;
+     }
+ 
+     public void removePackage(String packageName) {
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/frameworks/BActivityManager.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/frameworks/BActivityManager.java
+index 5cffce0..03be29a 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/frameworks/BActivityManager.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/fake/frameworks/BActivityManager.java
+@@ -84,7 +84,8 @@ public class BActivityManager extends BlackManager<IBActivityManagerService> {
+         }
+     }
+ 
+-    public void startActivity(Intent intent, int userId) {
++    /** VGG: tells whether the service accepted the launch, so the splash can close instead of waiting forever. */
++    public boolean startActivity(Intent intent, int userId) {
+         int retryCount = 0;
+         final int maxRetries = 3;
+         
+@@ -93,7 +94,7 @@ public class BActivityManager extends BlackManager<IBActivityManagerService> {
+                 IBActivityManagerService service = getService();
+                 if (service != null) {
+                     service.startActivity(intent, userId);
+-                    return; 
++                    return true;
+                 } else {
+                     Slog.w(TAG, "ActivityManager service is null, retry " + (retryCount + 1) + "/" + maxRetries);
+                     
+@@ -124,6 +125,7 @@ public class BActivityManager extends BlackManager<IBActivityManagerService> {
+         }
+         
+         Slog.e(TAG, "Failed to start activity after " + maxRetries + " retries");
++        return false;
+     }
+ 
+     public int startActivityAms(int userId, Intent intent, String resolvedType, IBinder resultTo, String resultWho, int requestCode, int flags, Bundle options) {
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/utils/CrashMonitor.java b/Bcore/src/main/java/top/niunaijun/blackbox/utils/CrashMonitor.java
+index e26b268..169c1d3 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/utils/CrashMonitor.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/utils/CrashMonitor.java
+@@ -342,6 +342,13 @@ public class CrashMonitor {
+                 logDir.mkdirs();
+             }
+             
++            // VGG: these files were never removed.
++            File[] old = logDir.listFiles();
++            if (old != null && old.length > 20) {
++                java.util.Arrays.sort(old);
++                for (int i = 0; i < old.length - 20; i++) old[i].delete();
++            }
++
+             String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date(crashInfo.timestamp));
+             File logFile = new File(logDir, "crash_" + timestamp + ".log");
+             
+diff --git a/Bcore/src/main/res/layout/activity_launcher.xml b/Bcore/src/main/res/layout/activity_launcher.xml
+index 703c3e9..ccdbffe 100644
+--- a/Bcore/src/main/res/layout/activity_launcher.xml
++++ b/Bcore/src/main/res/layout/activity_launcher.xml
+@@ -1,30 +1,52 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
++<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+-    android:background="@android:color/white">
++    android:background="#0B0B0C"
++    android:fillViewport="true">
+ 
+-    <ImageView
+-        android:id="@+id/iv_icon"
+-        android:layout_width="96dp"
+-        android:layout_height="96dp"
+-        android:contentDescription="@string/app_icon"
+-        android:scaleType="centerInside"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintLeft_toLeftOf="parent"
+-        app:layout_constraintRight_toRightOf="parent"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <TextView
+-        android:id="@+id/tv_app_name"
+-        android:layout_width="wrap_content"
++    <LinearLayout
++        android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+-        android:textSize="18sp"
+-        android:textColor="@android:color/black"
+-        android:layout_marginTop="16dp"
+-        app:layout_constraintTop_toBottomOf="@id/iv_icon"
+-        app:layout_constraintLeft_toLeftOf="parent"
+-        app:layout_constraintRight_toRightOf="parent" />
++        android:gravity="center"
++        android:orientation="vertical"
++        android:padding="24dp">
++
++        <ImageView
++            android:id="@+id/iv_icon"
++            android:layout_width="96dp"
++            android:layout_height="96dp"
++            android:importantForAccessibility="no"
++            android:scaleType="centerInside" />
++
++        <TextView
++            android:id="@+id/tv_app_name"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="16dp"
++            android:gravity="center"
++            android:textColor="#F6F1F1"
++            android:fontFamily="sans-serif-medium"
++            android:textSize="20sp" />
++
++        <ProgressBar
++            android:id="@+id/pb_opening"
++            android:layout_width="24dp"
++            android:layout_height="24dp"
++            android:layout_marginTop="20dp"
++            android:indeterminateTint="#FF4D4F" />
+ 
+-</androidx.constraintlayout.widget.ConstraintLayout>
++        <TextView
++            android:id="@+id/tv_slow_hint"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="16dp"
++            android:accessibilityLiveRegion="polite"
++            android:gravity="center"
++            android:maxWidth="320dp"
++            android:text="@string/launch_slow_hint"
++            android:textColor="#BCB2B3"
++            android:textSize="14sp"
++            android:visibility="invisible" />
++    </LinearLayout>
++</ScrollView>
+diff --git a/Bcore/src/main/res/values/strings.xml b/Bcore/src/main/res/values/strings.xml
+index b043eef..7ed543e 100644
+--- a/Bcore/src/main/res/values/strings.xml
++++ b/Bcore/src/main/res/values/strings.xml
+@@ -1,5 +1,9 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+     <string name="black_box_service_name">:black</string>
++    <string name="launch_opening_desc">Opening %1$s</string>
++    <string name="launch_slow_hint">The first launch can take a while, especially for large games. Please wait.</string>
++    <string name="launch_failed">Couldn\'t open %1$s.</string>
++    <string name="launch_timeout">%1$s hasn\'t opened yet. Try again.</string>
+     <string name="app_icon">default icon</string>
+ </resources>
+\ No newline at end of file
+diff --git a/Bcore/src/main/res/values/styles.xml b/Bcore/src/main/res/values/styles.xml
+index 4742f90..5d8c61b 100644
+--- a/Bcore/src/main/res/values/styles.xml
++++ b/Bcore/src/main/res/values/styles.xml
+@@ -4,6 +4,9 @@
+         <item name="android:windowDisablePreview">true</item>
+     </style>
+ 
+-    <style name="LauncherTheme" parent="Theme.AppCompat.Light.NoActionBar">
++    <style name="LauncherTheme" parent="Theme.AppCompat.NoActionBar">
++        <item name="android:windowBackground">#0B0B0C</item>
++        <item name="android:statusBarColor">#0B0B0C</item>
++        <item name="android:navigationBarColor">#0B0B0C</item>
+     </style>
+ </resources>

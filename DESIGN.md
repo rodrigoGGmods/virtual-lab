@@ -557,3 +557,63 @@ Componente: `AlertDialog` + `UiTheme.dialog`, com `setView` de um **ScrollView**
 Glossário acrescentado: relatório = report / informe / रिपोर्ट; erro = error / error / एरर; desenvolvedor = developer / desarrollador / डेवलपर; registro (log) = log / registro / लॉग.
 
 **Revisão por captura obrigatória**: cartão de fechamento (1,0 e 1,5), linha de estado com erro + botão QUIET, rodapé com “Relatar um problema”, prévia (topo e fim rolado, 1,0 e 1,5, hindi), diálogo sem app de e-mail, rótulo “Virtual GG” no launcher e em Configurações > Apps, cabeçalho, e o e-mail aberto no Gmail com destinatário, assunto e anexo. TalkBack: cartão, campo opcional e botões da prévia.
+
+
+### Abertura confiável e uso contínuo (0.19.0)
+
+Cobre só textos e estados; não anuncia correção nem compatibilidade. Sem cores, tamanhos de botão ou componentes novos. **Proibido** em qualquer texto desta seção: “funciona com todos os jogos”, “nunca mais fecha”, “resolve”, “garante”, “mais rápido”, e qualquer menção a passar por anti-cheat ou Play Integrity.
+
+#### 1. Tela de abertura (motor: `LauncherActivity`, `activity_launcher.xml`)
+
+O motor não acessa `UiTheme`; repetir os valores em XML.
+
+- Fundo `#0B0B0C` (BACKGROUND) no layout, no `windowBackground` e nas barras do sistema de `LauncherTheme`, com ícones claros nas barras. O branco atual some (evita o clarão entre a tela inicial e o jogo).
+- Estrutura: `ScrollView` (`fillViewport`) com `LinearLayout` vertical centralizado, padding 24dp: ícone 96dp; nome 20sp `#F6F1F1` `sans-serif-medium`, centralizado, 16dp acima; `ProgressBar` indeterminado 24dp, tinta `#FF4D4F`, 20dp acima, desde o início; dica 14sp `#BCB2B3` centralizada, largura máxima 320dp, 16dp acima.
+- **0 a 15 s**: dica `INVISIBLE` (reserva o espaço; nada pula). **Aos 15 s**: `launch_slow_hint` aparece com alfa de 200 ms. Sem percentual, contador ou botão; Voltar continua funcionando.
+- **Falha**: assim que o motor devolver erro, fechar a tela + Toast `launch_failed`. **60 s sem o app aparecer**: fechar + Toast `launch_timeout` (texto diferente, porque o app ainda pode estar carregando). Ambos `LENGTH_LONG` e só um Toast por abertura. Toast é exceção aqui: a tela já fechou. Textos curtos, pois o Android 12+ corta Toast em 2 linhas.
+- `onPause`/`onDestroy` cancelam os dois tempos: se o app abriu ou o usuário saiu, não mostrar Toast. O tempo conta do início da abertura e não recomeça ao girar a tela.
+- fontScale > 1,25: nada é truncado (sem `maxLines`); em paisagem a tela rola.
+- Acessibilidade: ícone `importantForAccessibility="no"` (remover “default icon”); nome é título; ProgressBar com `contentDescription` = `launch_opening_desc`; dica com `accessibilityLiveRegion="polite"`. Sem ícone disponível, deixar o espaço vazio.
+- Strings: padrão em inglês no motor (`values/`), com as mesmas chaves nas quatro pastas do app, que sobrescrevem as do motor.
+
+#### 2. App original ausente ou em atualização (ao tocar em Abrir)
+
+- Posição: linha de estado existente, via `say(texto, UiTheme.WARNING)`; **não** usar `sayError`: são situações esperadas, sem “Enviar erro ao desenvolvedor”. Também não usar `open_failed`, que culparia proteções do jogo.
+- Removido/não encontrado: `open_original_missing`. Atualização confirmada (há instalação em andamento desse pacote): `open_original_updating`. Na dúvida, usar o primeiro. Não se aplica a apps vindos de Arquivo APK com cópia própria no espaço.
+- O botão volta de “Abrindo…” para **Abrir**, habilitado; não abrir a tela do item 1, não tentar sozinho, não remover o cartão nem os dados. Nenhum botão novo. O texto afirma que os dados continuam guardados: só publicar se o motor realmente os preservar.
+- Como a linha fica no topo e o cartão pode estar fora da tela, rolar suavemente até ela ao mostrar a mensagem.
+- fontScale > 1,25: a mensagem quebra livremente; remover `setMaxLines(6)` para estes dois textos (ou conferir que cabem a 1,5). Região viva POLITE já existente anuncia o texto; sem `contentDescription` extra.
+
+#### 3. Cartão “segundo plano” (`VirtualSpacePanel`)
+
+- **Quando**: motor pronto, ao menos um app no espaço, `isIgnoringBatteryOptimizations` falso e não dispensado. No máximo um pedido por vez: fica oculto enquanto o cartão de fechamento, o pedido de sobreposição ou o de atualização estiver visível (a linha “Sobreposição permitida” não conta). Reavaliar em `render()`, em `onResume()` e quando esses cartões mudarem.
+- **Posição**: depois de `updateCard` e antes de “No espaço virtual”.
+- **Componentes**: `card(this)`; `background_label` 13sp MUTED; `background_title` 16sp TEXT medium (2dp acima, título acessível); `background_text` 14sp MUTED (6dp acima). Se `Build.MANUFACTURER` for “xiaomi” (sem diferenciar caixa), `background_xiaomi` em outro `label` 14sp MUTED, 6dp acima. Sem ícone, WARNING ou vermelho.
+- **Botões** (12dp acima, igual ao cartão de atualização): **Abrir configurações** SECONDARY, peso 1; **Agora não** QUIET, largura do conteúdo, 8dp à esquerda. fontScale > 1,25: empilhados, largura total, 4dp entre eles.
+- **Abrir configurações**: `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`; não usar o pedido direto nem a permissão `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`. Se a tela não existir, mostrar `background_open_failed` 13sp WARNING no cartão, 8dp abaixo dos botões. Ao voltar isento, o cartão some sem mensagem de sucesso; se não, continua.
+- **Agora não**: grava em `SharedPreferences` e oculta para sempre, inclusive após atualizar o app. Reaproveitar `update_not_now` no rótulo; a descrição diz que o aviso não volta.
+- Não é região viva e não rouba o foco.
+
+#### 4. Textos (fonte pt-BR; hi *a revisar por falante nativo*)
+
+`%1$s` = nome do app. Em `strings.xml`, escapar apóstrofos e aspas.
+
+| Chave | pt | en | es | hi (a revisar) |
+|---|---|---|---|---|
+| `launch_opening_desc` (descrição) | Abrindo %1$s | Opening %1$s | Abriendo %1$s | %1$s खुल रहा है |
+| `launch_slow_hint` | A primeira abertura pode demorar, principalmente em jogos grandes. Aguarde. | The first launch can take a while, especially for large games. Please wait. | La primera apertura puede tardar, sobre todo en juegos grandes. Espera. | पहली बार खुलने में समय लग सकता है, ख़ासकर बड़े गेम में। इंतज़ार करें। |
+| `launch_failed` (Toast) | Não foi possível abrir %1$s. | Couldn't open %1$s. | No se pudo abrir %1$s. | %1$s नहीं खुल सका। |
+| `launch_timeout` (Toast) | %1$s ainda não abriu. Tente de novo. | %1$s hasn't opened yet. Try again. | %1$s aún no se abrió. Inténtalo de nuevo. | %1$s अभी तक नहीं खुला। फिर से कोशिश करें। |
+| `open_original_missing` | O app %1$s não foi encontrado no celular. Instale-o de novo e toque em Abrir. Seus dados no espaço virtual continuam guardados. | %1$s wasn't found on the phone. Install it again and tap Open. Your data in the virtual space is still saved. | No se encontró la app %1$s en el teléfono. Instálala de nuevo y toca Abrir. Tus datos del espacio virtual siguen guardados. | %1$s फ़ोन में नहीं मिला। इसे फिर से इंस्टॉल करें और खोलें पर टैप करें। वर्चुअल स्पेस में आपका डेटा सुरक्षित रखा है। |
+| `open_original_updating` | O app %1$s está sendo atualizado no celular. Espere terminar e toque em Abrir. Seus dados no espaço virtual continuam guardados. | %1$s is being updated on the phone. Wait for it to finish and tap Open. Your data in the virtual space is still saved. | La app %1$s se está actualizando en el teléfono. Espera a que termine y toca Abrir. Tus datos del espacio virtual siguen guardados. | %1$s फ़ोन में अपडेट हो रहा है। पूरा होने दें, फिर खोलें पर टैप करें। वर्चुअल स्पेस में आपका डेटा सुरक्षित रखा है। |
+| `background_label` | Segundo plano | Background | Segundo plano | बैकग्राउंड |
+| `background_title` | Manter funcionando em segundo plano | Keep running in the background | Mantener en segundo plano | बैकग्राउंड में चालू रखें |
+| `background_text` | Alguns celulares fecham o Virtual GG para economizar bateria. Para reduzir isso, abra as configurações, procure Virtual GG em todos os apps e desative a otimização de bateria. Pode gastar mais bateria. | Some phones close Virtual GG to save battery. To reduce this, open settings, find Virtual GG under all apps and turn off battery optimization. It may use more battery. | Algunos teléfonos cierran Virtual GG para ahorrar batería. Para reducirlo, abre los ajustes, busca Virtual GG en todas las apps y desactiva la optimización de batería. Puede gastar más batería. | कुछ फ़ोन बैटरी बचाने के लिए Virtual GG को बंद कर देते हैं। इसे कम करने के लिए सेटिंग खोलें, सभी ऐप में Virtual GG ढूँढें और बैटरी ऑप्टिमाइज़ेशन बंद करें। बैटरी ज़्यादा खर्च हो सकती है। |
+| `background_xiaomi` | Na Xiaomi, ative também “Início automático” nas configurações do app Virtual GG. | On Xiaomi, also turn on “Autostart” in Virtual GG's app settings. | En Xiaomi, activa también “Inicio automático” en los ajustes de la app Virtual GG. | Xiaomi पर, Virtual GG की ऐप सेटिंग में “ऑटोस्टार्ट” भी चालू करें। |
+| `background_open_settings` | Abrir configurações | Open settings | Abrir ajustes | सेटिंग खोलें |
+| `background_open_settings_desc` (descrição) | Abrir as configurações de otimização de bateria do celular | Open the phone's battery optimization settings | Abrir los ajustes de optimización de batería del teléfono | फ़ोन की बैटरी ऑप्टिमाइज़ेशन सेटिंग खोलें |
+| `update_not_now` (existente) | Agora não | Not now | Ahora no | अभी नहीं |
+| `background_dismiss_desc` (descrição) | Agora não. Oculta este aviso e não mostra de novo. | Not now. Hides this notice and doesn't show it again. | Ahora no. Oculta este aviso y no lo vuelve a mostrar. | अभी नहीं। यह सूचना छिप जाएगी और फिर नहीं दिखेगी। |
+| `background_open_failed` | Não foi possível abrir essa tela. Procure Virtual GG nas configurações de bateria do celular. | Couldn't open that screen. Look for Virtual GG in the phone's battery settings. | No se pudo abrir esa pantalla. Busca Virtual GG en los ajustes de batería del teléfono. | वह स्क्रीन नहीं खुल सकी। फ़ोन की बैटरी सेटिंग में Virtual GG ढूँढें। |
+
+**Revisão por captura obrigatória**: abertura antes e depois de 15 s (retrato e paisagem), Toasts com nome longo, as duas mensagens da linha de estado e o cartão (com e sem Xiaomi), em 1,0 e 1,5, incluindo hindi. TalkBack: dica aos 15 s, linha de estado e botões do cartão. Conferir o rótulo “Início automático” no aparelho.
