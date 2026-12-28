@@ -17,7 +17,7 @@ public final class VirtualLabApplication extends Application {
     private static boolean engine;
     private static Throwable engineFailure;
     private static Context app;
-    /** Own processes whose crashes are recorded for the error report: main and the engine (":black"). Never guests. */
+    /** Own processes whose crashes are recorded for the error report: main and the engine (":black"). Guests leave their steps instead (ErrorReport.GuestSteps). */
     private String reportProcess;
 
     @Override protected void attachBaseContext(Context base) {
@@ -55,6 +55,7 @@ public final class VirtualLabApplication extends Application {
         }
         // After the engine, so our recorder runs first and then hands over to the engine's handler.
         if (reportProcess != null) ErrorReport.installCrashHandler(this, reportProcess);
+        else if (engineFailure == null) BlackBoxCore.get().addAppLifecycleCallback(ErrorReport.installGuestSteps(this));
     }
 
     /** Localized text for code without a Context at hand (follows the phone language). */

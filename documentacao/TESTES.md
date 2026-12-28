@@ -55,3 +55,22 @@
   - Troca da 0.18.0 pela 0.19.0 por cima, com o app já atualizado no Android: abriu e manteve os dados.
   - CatalogChecks na 0.19.0: PASSED 21 checks; as checagens de app dividido foram puladas porque não havia nenhum instalado.
   - A imagem ATD do emulador não desenha a tela. Os textos e botões da tela inicial foram conferidos só pela hierarquia (uiautomator); a aparência não foi conferida.
+- **Motor visto por dentro do espaço, emuladores Android 11 e 14 x86_64 (28/12/2026):** `motor/testar_motor.sh` com o app de teste `motorfixture`, não com jogos reais. "Antes" é o motor do commit `23887b8`.
+
+  | Checagem | Antes | Agora |
+  | --- | --- | --- |
+  | Internet igual à do celular em modo avião | dizia conectado e validado | igual |
+  | Ações com o mesmo código | misturadas | separadas |
+  | Aviso de entrega, serviço e volta com resposta (PendingIntent) | não chegavam | chegam |
+  | Tarefa agendada no Android 11 | roda | roda |
+  | Tarefa agendada no Android 14 | recusada | roda |
+  | APK de 64 bits depois de um de 32 com o mesmo nome | recusado | aceito |
+  | Parte dividida só de 32 bits | não percebida | recusada |
+  | Play Store dentro do espaço | inventada | ausente |
+  | Outro app abrindo tela interna (shell) | abria | negado pelo Android |
+  | Erro do jogo no relatório | não havia | nome, etapas e erro |
+
+  - `RedactorTest`: 4 testes passaram no computador.
+  - Não testado: GameGuardian, login, notificações e jogos reais com estas mudanças; Android 15 e 16; arm64. O trecho do relatório para tela travada (ANR) também não foi provocado.
+  - `motor/testar_atualizacao.sh` repetido no Android 11 com estas mudanças: os 5 cenários passaram, com os dados mantidos.
+  - CatalogChecks: PASSED 21 checks na maioria das vezes, com falha intermitente por tempo esgotado no carregador antigo do laboratório ("Aguardando o processo convidado"). A versão `23887b8` falha do mesmo jeito (1 em 8). Não envolve o espaço virtual; causa ainda não investigada.

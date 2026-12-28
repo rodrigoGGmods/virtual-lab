@@ -12,6 +12,7 @@ import java.util.List;
 /**
  * Virtual-space regression checks for apps that change on the phone while they are in the space. Steps are driven by
  * motor/testar_atualizacao.sh, because an app update has to come from outside. Each run starts with a new engine service.
+ * -e step engine | crash: with motorfixture installed, checks from inside the space what games ask the engine for.
  * -e step add | open | update (opens, waits for the phone's copy to change, opens again) | reopen | damage | state
  */
 final class SpaceChecks {
@@ -27,6 +28,11 @@ final class SpaceChecks {
         try {
             File root = new File(runner.getTargetContext().getDataDir(), "blackbox/data");
             File save = new File(root, "user/0/" + GUEST + "/files/save-check");
+            if ("engine".equals(step) || "crash".equals(step)) {
+                if ("engine".equals(step)) engine(root); else crash(root);
+                finish(true);
+                return;
+            }
             if ("add".equals(step)) {
                 VirtualSpace.addInstalled(GUEST);
                 if (!save.createNewFile()) throw new IllegalStateException("could not write the save marker");
@@ -57,9 +63,89 @@ final class SpaceChecks {
             note("save kept: " + save.isFile());
             passed = VirtualSpace.contains(GUEST) && save.isFile();
         } catch (Throwable error) { note("FAILED " + ErrorReport.stack(error)); }
+        finish(passed);
+    }
+
+    private void finish(boolean passed) {
         Bundle result = new Bundle();
         result.putString(Instrumentation.REPORT_KEY_STREAMRESULT, "\n" + step + ": " + (passed ? "PASSED" : "FAILED") + "\n" + output);
         runner.finish(passed ? -1 : 1, result);
+    }
+
+    private static final String PROBE = "br.com.virtuallab.motorprobe";
+
+    private void expect(boolean ok, String what) { note((ok ? "ok   " : "FAIL ") + what); if (!ok) failures++; }
+    private int failures;
+
+    private String probe(File root) throws Exception {
+        VirtualSpace.addInstalled(PROBE);
+        File result = new File(root, "user/0/" + PROBE + "/files/probe.txt");
+        //noinspection ResultOfMethodCallIgnored
+        result.delete();
+        VirtualSpace.launch(PROBE);
+        String text = "";
+        for (int i = 0; i < 90; i++) {
+            Thread.sleep(1000);
+            if (result.isFile()) text = new String(java.nio.file.Files.readAllBytes(result.toPath()));
+            if (text.contains("returned ") && text.contains("job ran 7") && text.contains("service started")) break;
+        }
+        Thread.sleep(6000); // the cancelled job would run by now
+        return new String(java.nio.file.Files.readAllBytes(result.toPath()));
+    }
+
+    private void engine(File root) throws Exception {
+        String got = probe(root);
+        note(got.trim().replace("\n", "\n  "));
+        android.net.ConnectivityManager net = (android.net.ConnectivityManager) runner.getTargetContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        android.net.NetworkInfo info = net.getActiveNetworkInfo();
+        android.net.NetworkCapabilities caps = net.getActiveNetwork() == null ? null : net.getNetworkCapabilities(net.getActiveNetwork());
+        String phone = "network=connected:" + (info != null && info.isConnected()) + " active:" + (net.getActiveNetwork() != null)
+            + " validated:" + (caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+        expect(got.contains(phone), "network state is the phone's: " + phone);
+        expect(got.contains("callback=ok"), "network callback");
+        expect(got.contains("play=absent"), "no invented Play Store");
+        expect(got.contains("installer=null"), "installer not claimed to be Google Play");
+        expect(got.contains("broadcasts=distinct") && got.contains("received A") && !got.contains("received B"), "each PendingIntent keeps its action");
+        expect(got.contains("finished=ok"), "sender is told when it was delivered");
+        expect(got.contains("service started S"), "PendingIntent starts the app's service");
+        expect(got.contains("returned own=1 answer=2 data=probe://back"), "answer added on send reaches the screen");
+        expect(got.contains("\njob=1") && got.contains("job ran 7"), "scheduled job runs");
+        expect(got.contains("cancelled job=1") && !got.contains("job ran 8"), "cancelled job does not run");
+        // Same file name for every import: the previous APK's answer must not be reused.
+        File apk = new File(runner.getTargetContext().getCacheDir(), "abi-check.apk"), split = new File(runner.getTargetContext().getCacheDir(), "abi-split.apk");
+        zip(apk, "lib/armeabi-v7a/libgame.so");
+        boolean only32 = supported(apk);
+        zip(apk, "lib/" + android.os.Build.SUPPORTED_64_BIT_ABIS[0] + "/libgame.so");
+        expect(!only32 && supported(apk), "32-bit APK refused, then 64-bit APK with the same name accepted");
+        zip(apk, "classes.dex"); zip(split, "lib/armeabi-v7a/libgame.so");
+        expect(supported(apk) && !supported(apk, split), "32-bit native part found in a split");
+        if (failures > 0) throw new IllegalStateException(failures + " checks failed");
+    }
+    private static boolean supported(File... apks) { return top.niunaijun.blackbox.utils.AbiUtils.isSupport(apks); }
+    private static void zip(File file, String entry) throws Exception {
+        try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new FileOutputStream(file))) {
+            out.putNextEntry(new java.util.zip.ZipEntry(entry)); out.write(1); out.closeEntry();
+        }
+    }
+
+    /** The report has to say which app failed, where, and why. */
+    private void crash(File root) throws Exception {
+        VirtualSpace.addInstalled(PROBE);
+        File files = new File(root, "user/0/" + PROBE + "/files");
+        //noinspection ResultOfMethodCallIgnored
+        files.mkdirs();
+        if (!new File(files, "crash").createNewFile()) throw new IllegalStateException("could not ask for the crash");
+        VirtualSpace.launch(PROBE);
+        String last = "";
+        for (int i = 0; i < 60 && !last.contains("ProbeCrash"); i++) {
+            Thread.sleep(1000);
+            String report = ErrorReport.build(runner.getTargetContext(), ErrorReport.Type.USER, null);
+            last = report.substring(report.indexOf("Last app opened"), report.indexOf("User note"));
+        }
+        note(last.length() > 1500 ? last.substring(0, 1500) : last);
+        expect(last.contains(PROBE) && last.contains("open requested") && last.contains("process started"), "report names the app and its steps");
+        expect(last.contains("error in thread main") && last.contains("ProbeCrash"), "report has the app's own error");
+        if (failures > 0) throw new IllegalStateException(failures + " checks failed");
     }
 
     private void open() throws Exception {

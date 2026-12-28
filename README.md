@@ -20,7 +20,7 @@ Quando algo falha, o app oferece "Enviar erro ao desenvolvedor": depois de um fe
 
 - O usuário vê o relatório inteiro antes. Só o app de e-mail dele envia, quando ele toca em Enviar lá. O Virtual GG não envia nada sozinho.
 - Destino: labslabs1299@gmail.com, com o anexo `virtual-gg-report.txt` (em inglês).
-- Conteúdo: o erro, a versão do app, o modelo, o Android, a ABI, o idioma, os apps do espaço virtual, os motivos de encerramento dos processos do app informados pelo Android (Android 11+) e as últimas 500 linhas do registro do próprio app. E-mails e valores de token, senha e cookie são mascarados.
+- Conteúdo: o erro, a versão do app, o modelo, o Android, a ABI, o idioma, os apps do espaço virtual, o último app aberto e até onde ele chegou (com o erro dele, se houve), os motivos de encerramento dos processos do app informados pelo Android (Android 11+, com o ponto em que a tela travou), as últimas 500 linhas do registro do próprio app e as últimas 200 do registro de falhas. E-mails e valores de token, senha, sessão, cookie e chave são mascarados (`Redactor.java`, testado em `RedactorTest`). A máscara reduz o risco, mas não garante que nada escape: confira a prévia.
 - Não inclui contas, IMEI, número de série, Android ID, telefone, localização nem arquivos.
 - Código: `ErrorReport.java` (relatório e captura de fechamento no processo principal e no `:black`) e `ReportDialog.java` (prévia e envio).
 
@@ -89,6 +89,13 @@ motor/testar_atualizacao.sh app-release.apk app-release-androidTest.apk fixture-
 ```
 
 A `fixture-v2.apk` é a `labfixture` compilada com `versionCode 2`.
+
+Para conferir o que os jogos pedem ao motor (internet, retornos, tarefas agendadas, 32/64 bits) e o relatório, com a mesma ressalva:
+
+```bash
+./gradlew :app:testReleaseUnitTest :motorfixture:assembleRelease
+motor/testar_motor.sh app-release.apk app-release-androidTest.apk motorfixture-release.apk
+```
 
 O diagnóstico nativo relata o que o kernel permitiu; um resultado cooperativo não comprova que GG pode acessar um jogo.
 

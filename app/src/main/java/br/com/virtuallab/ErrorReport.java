@@ -19,7 +19,6 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Error reports for the developer (DESIGN.md "Nome Virtual GG e relatório de erro").
@@ -32,6 +31,7 @@ final class ErrorReport {
     static final String FILE_NAME = "virtual-gg-report.txt";
     private static final String AUTHORITY = "br.com.virtuallab.reports";
     private static final int LOG_LINES = 500;
+    private static final int CRASH_LINES = 200;
     private static final int MAX_LOG_CHARS = 200_000;
     private static final long LAST_CRASH_DAYS_MS = 7L * 24 * 60 * 60 * 1000;
 
@@ -63,6 +63,80 @@ final class ErrorReport {
             } catch (Throwable ignored) { }
             if (previous != null) previous.uncaughtException(thread, error);
         });
+    }
+
+    // ---- What happened inside a game: written by the guest process, shown only inside the report, never as a card ----
+
+    private static final int MAX_STEPS = 40;
+
+    /** One small file per app: when it was opened and how far it got. */
+    private static File stepsFile(File reports, String packageName) { return new File(reports, "app-" + packageName + ".txt"); }
+
+    /** "Abrir" was tapped: starts this app's record again. */
+    static void appOpening(Context context, String packageName) {
+        File reports = crashFile(context).getParentFile();
+        //noinspection ResultOfMethodCallIgnored
+        reports.mkdirs();
+        prefs(context).edit().putString("lastApp", packageName).apply();
+        write(stepsFile(reports, packageName), "  " + iso(System.currentTimeMillis()) + " open requested\n", false);
+    }
+
+    static void appRemoved(Context context, String packageName) {
+        //noinspection ResultOfMethodCallIgnored
+        stepsFile(crashFile(context).getParentFile(), packageName).delete();
+        if (packageName.equals(prefs(context).getString("lastApp", null))) prefs(context).edit().remove("lastApp").apply();
+    }
+
+    /** Records the steps of one guest process. The folder comes from the host, before the engine redirects guest paths. */
+    static final class GuestSteps extends top.niunaijun.blackbox.app.configuration.AppLifecycleCallback {
+        private final File reports;
+        private volatile String packageName;
+        private int count;
+        GuestSteps(File reports) { this.reports = reports; }
+
+        @Override public void beforeCreateApplication(String packageName, String processName, Context context, int userId) {
+            this.packageName = packageName; step("process started: " + processName);
+        }
+        @Override public void afterApplicationOnCreate(String packageName, String processName, android.app.Application application, int userId) { step("app started"); }
+        @Override public void onActivityCreated(android.app.Activity activity, android.os.Bundle state) { step("screen created: " + activity.getClass().getName()); }
+        @Override public void onActivityResumed(android.app.Activity activity) { step("screen in front: " + activity.getClass().getName()); }
+        @Override public void onActivityDestroyed(android.app.Activity activity) { step("screen closed: " + activity.getClass().getName()); }
+
+        void crashed(Thread thread, Throwable error) {
+            String stack = stack(error);
+            append("error in thread " + thread.getName() + ": " + (stack.length() > 6000 ? stack.substring(0, 6000) + "[truncated]" : stack));
+        }
+        private synchronized void step(String text) { if (count++ < MAX_STEPS) append(text); }
+        private void append(String text) {
+            if (packageName != null) write(stepsFile(reports, packageName), "  " + iso(System.currentTimeMillis()) + " " + text + "\n", true);
+        }
+    }
+
+    /** Guest process: records its steps and, once, the first error; then the previous handler decides as before. */
+    static GuestSteps installGuestSteps(Context host) {
+        GuestSteps steps = new GuestSteps(crashFile(host).getParentFile());
+        Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        java.util.concurrent.atomic.AtomicInteger errors = new java.util.concurrent.atomic.AtomicInteger();
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            if (errors.getAndIncrement() < 3) steps.crashed(thread, error);
+            if (previous != null) previous.uncaughtException(thread, error);
+        });
+        return steps;
+    }
+
+    private static void write(File file, String text, boolean append) {
+        if (append && file.length() > 40_000) return;
+        try (OutputStream out = new FileOutputStream(file, append)) { out.write(text.getBytes(StandardCharsets.UTF_8)); }
+        catch (Exception ignored) { }
+    }
+
+    private static String lastApp(Context context) {
+        String packageName = prefs(context).getString("lastApp", null);
+        if (packageName == null) return "  none\n";
+        String text = "";
+        try { text = new String(java.nio.file.Files.readAllBytes(stepsFile(crashFile(context).getParentFile(), packageName).toPath()), StandardCharsets.UTF_8); }
+        catch (Exception ignored) { }
+        return "  " + packageName + "\n" + text;
     }
 
     /** Identifier (file time) of the latest crash, or 0. */
@@ -120,6 +194,7 @@ final class ErrorReport {
                 out.append("  ").append(app.label).append(" - ").append(app.packageName).append(" - ").append(app.version)
                     .append(app.playLicense ? " - Google Play license" : "").append('\n');
         } catch (Throwable e) { out.append("Apps in virtual space: (unavailable: ").append(e.getClass().getSimpleName()).append(")\n"); }
+        out.append("\nLast app opened, and how far it got:\n").append(lastApp(context));
         out.append("\nUser note:\n").append(NOTE_MARK).append("\n\n");
         out.append("Error:\n").append(error == null || error.trim().isEmpty() ? "none" : error.trim()).append("\n\n");
         if (type == Type.USER) {
@@ -127,7 +202,8 @@ final class ErrorReport {
             if (crash != null) out.append("Last crash:\n").append(crash.trim()).append("\n\n");
         }
         out.append("Recent process exits (from Android):\n").append(exits(context)).append('\n');
-        out.append("Recent app log (last ").append(LOG_LINES).append(" lines):\n").append(log());
+        out.append("Recent app log (last ").append(LOG_LINES).append(" lines):\n").append(log("main,system", LOG_LINES)).append('\n');
+        out.append("Crash log:\n").append(log("crash", CRASH_LINES));
         return redact(out.toString());
     }
 
@@ -139,15 +215,8 @@ final class ErrorReport {
         return report.replace(NOTE_MARK, value);
     }
 
-    private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
-    private static final Pattern SECRET = Pattern.compile(
-        "(?i)\\b(token|password|passwd|auth|authorization|cookie|session)(\\s*[=:]\\s*|\"\\s*:\\s*\"?)([^\\s,;\"&]+)");
-
     /** Conservative masking, same in the preview and the attachment. */
-    static String redact(String text) {
-        String masked = EMAIL.matcher(text).replaceAll("[email]");
-        return SECRET.matcher(masked).replaceAll("$1$2[redacted]");
-    }
+    static String redact(String text) { return Redactor.redact(text); }
 
     /**
      * Why Android ended our processes (engine ":black", guests ":pN"): memory pressure, native crash, frozen screen,
@@ -158,13 +227,32 @@ final class ErrorReport {
         try {
             android.app.ActivityManager manager = (android.app.ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
             StringBuilder text = new StringBuilder();
+            int frozen = 0;
             for (android.app.ApplicationExitInfo exit : manager.getHistoricalProcessExitReasons(context.getPackageName(), 0, 25))
                 text.append("  ").append(iso(exit.getTimestamp())).append(' ').append(exit.getProcessName())
                     .append(" reason=").append(exitReason(exit.getReason())).append(" status=").append(exit.getStatus())
                     .append(" importance=").append(exit.getImportance()).append(" pss=").append(exit.getPss() / 1024).append("MB")
-                    .append(exit.getDescription() == null ? "" : " " + exit.getDescription()).append('\n');
+                    .append(exit.getDescription() == null ? "" : " " + exit.getDescription()).append('\n')
+                    .append(exit.getReason() == android.app.ApplicationExitInfo.REASON_ANR && frozen++ < 2 ? frozenAt(exit) : "");
             return text.length() == 0 ? "  none\n" : text.toString();
         } catch (Throwable e) { return "  (unavailable: " + e.getClass().getSimpleName() + ")\n"; }
+    }
+
+    /** Where the main thread was when Android found the app frozen. Only that thread, from Android's own trace. */
+    @android.annotation.TargetApi(30)
+    private static String frozenAt(android.app.ApplicationExitInfo exit) {
+        StringBuilder text = new StringBuilder();
+        try (java.io.InputStream trace = exit.getTraceInputStream()) {
+            if (trace == null) return "";
+            BufferedReader reader = new BufferedReader(new InputStreamReader(trace, StandardCharsets.UTF_8));
+            boolean main = false;
+            for (String line; (line = reader.readLine()) != null && text.length() < 6000; ) {
+                if (line.startsWith("\"main\"")) main = true;
+                else if (main && line.trim().isEmpty()) break;
+                if (main) text.append("      ").append(line).append('\n');
+            }
+        } catch (Exception e) { return "      (trace unavailable: " + e.getClass().getSimpleName() + ")\n"; }
+        return text.toString();
     }
 
     private static String exitReason(int reason) {
@@ -187,11 +275,11 @@ final class ErrorReport {
     }
 
     /** Last lines of this app's own log (Android only lets an app read its own UID). */
-    private static String log() {
+    private static String log(String buffers, int lines) {
         StringBuilder text = new StringBuilder();
         Process process = null;
         try {
-            process = new ProcessBuilder("logcat", "-d", "-v", "threadtime", "-t", String.valueOf(LOG_LINES))
+            process = new ProcessBuilder("logcat", "-b", buffers, "-d", "-v", "threadtime", "-t", String.valueOf(lines))
                 .redirectErrorStream(true).start();
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;

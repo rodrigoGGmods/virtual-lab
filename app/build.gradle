@@ -65,6 +65,7 @@ def prepareLaboratoryApk = tasks.register('prepareLaboratoryApk', Copy) {
 tasks.named('preBuild').configure { dependsOn prepareLaboratoryApk }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
     // Virtual-space engine built by motor/preparar_motor.sh (NewBlackbox + RME patch). See motor/LEIAME.md.
     implementation files('libs/motor-bcore.aar', 'libs/motor-black-reflection.jar')
     // Runtime dependencies of the engine (it is consumed as a plain AAR, without its POM).

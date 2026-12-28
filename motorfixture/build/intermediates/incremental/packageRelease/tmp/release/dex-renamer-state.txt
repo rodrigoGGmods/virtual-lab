@@ -1,0 +1,4 @@
+#Mon Dec 28 23:09:23 UTC 2026
+base.0=/home/user/virtual-lab/motorfixture/build/intermediates/dex/release/mergeDexRelease/classes.dex
+path.0=classes.dex
+renamed.0=classes.dex

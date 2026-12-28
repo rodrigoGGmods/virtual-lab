@@ -40,9 +40,15 @@ O motor é código aberto e compilado aqui, então os defeitos dele são corrigi
 | `:black` reiniciado sozinho perdia os jogos abertos e podia abrir o mesmo jogo duas vezes | O processo que continua vivo é readotado |
 | O monitor de falhas engolia a exceção da thread principal: tela congelada, parecendo carregar | O processo termina, como em qualquer app Android |
 | Falha na abertura deixava a tela do ícone para sempre | Aviso aos 15 s, encerra na falha ou aos 60 s |
+| Dizia sempre "Wi-Fi conectado e com internet", até em modo avião; o jogo podia esperar para sempre | O jogo recebe a resposta real do Android |
+| `PendingIntent.send` devolvia "enviado" sem enviar; as ações de um app com o mesmo código se misturavam; serviços não eram iniciados | Entrega de verdade, com identidade própria por ação e com os dados que quem enviou acrescentou (volta de login pelo navegador) |
+| Tarefas agendadas (JobScheduler) eram recusadas no Android 14 ou mais novo | Os argumentos são achados pelo tipo, não pela posição |
+| A checagem de 32/64 bits guardava a resposta do primeiro APK e só olhava o arquivo base | Sem memória entre arquivos, e olha todas as partes |
+| Inventava uma Play Store e dizia que todo app veio dela | Resposta real. Isso contrariava a regra de não simular licença |
+| 301 telas, serviços e provedores internos abertos a qualquer app do celular | Só o próprio Virtual GG (`exported="false"`, feito em `preparar_motor.sh`) |
 | O processo principal copiava o logcat inteiro para `Download/logs`, sem limite nem mascaramento | Removido. O app apaga as cópias antigas dele |
 
-Para testar: `motor/testar_atualizacao.sh`.
+Para testar: `motor/testar_atualizacao.sh` e `motor/testar_motor.sh`.
 
 ## Como recompilar
 

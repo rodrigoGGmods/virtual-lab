@@ -1,0 +1,7 @@
+br.com.virtuallab.motorprobe.motorfixture-pngs-0 /home/user/virtual-lab/motorfixture/build/generated/res/pngs/release
+br.com.virtuallab.motorprobe.motorfixture-updated_navigation_xml-1 /home/user/virtual-lab/motorfixture/build/generated/updated_navigation_xml/release
+br.com.virtuallab.motorprobe.motorfixture-packageReleaseResources-2 /home/user/virtual-lab/motorfixture/build/intermediates/incremental/release/packageReleaseResources/merged.dir
+br.com.virtuallab.motorprobe.motorfixture-packageReleaseResources-3 /home/user/virtual-lab/motorfixture/build/intermediates/incremental/release/packageReleaseResources/stripped.dir
+br.com.virtuallab.motorprobe.motorfixture-release-4 /home/user/virtual-lab/motorfixture/build/intermediates/merged_res/release/mergeReleaseResources
+br.com.virtuallab.motorprobe.motorfixture-main-5 /home/user/virtual-lab/motorfixture/src/main/res
+br.com.virtuallab.motorprobe.motorfixture-release-6 /home/user/virtual-lab/motorfixture/src/release/res

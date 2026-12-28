@@ -28,6 +28,10 @@ cd "$SRC"
 "${GIT[@]}" apply --whitespace=nowarn "$HERE/newblackbox_rme.patch"
 # Virtual GG: apps survive updates and service restarts; failed launches end instead of hanging. See LEIAME.md.
 "${GIT[@]}" apply --whitespace=nowarn "$HERE/virtualgg_estabilidade.patch"
+# The proxy screens, services and providers are only for our own UID. Exported, any app on the phone could make them open
+# private screens of the Virtual GG. Android itself (jobs, PendingIntents) reaches them without it.
+sed -i 's/android:exported="true"/android:exported="false"/' Bcore/src/main/AndroidManifest.xml
+if grep -q 'android:exported="true"' Bcore/src/main/AndroidManifest.xml; then echo "Sobrou componente exportado no motor."; exit 1; fi
 # The library is consumed by reflection-heavy code: keep class and member names intact.
 sed -i 's/minifyEnabled true/minifyEnabled false/' Bcore/build.gradle
 grep -q 'minifyEnabled false' Bcore/build.gradle

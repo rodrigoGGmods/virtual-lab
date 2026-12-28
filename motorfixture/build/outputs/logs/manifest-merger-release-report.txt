@@ -1,0 +1,83 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:1:1-16:12
+INJECTED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:1:1-16:12
+INJECTED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:1:1-16:12
+INJECTED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:1:1-16:12
+	package
+		INJECTED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml
+	android:versionName
+		INJECTED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml
+	android:versionCode
+		INJECTED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml
+	xmlns:android
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:1:11-69
+uses-permission#android.permission.ACCESS_NETWORK_STATE
+ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:2:5-79
+	android:name
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:2:22-76
+queries
+ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:3:5-70
+package#com.android.vending
+ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:3:14-60
+	android:name
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:3:23-57
+application
+ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:4:5-15:19
+INJECTED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:4:5-15:19
+	android:extractNativeLibs
+		INJECTED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml
+	android:label
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:4:18-48
+	android:allowBackup
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:4:49-76
+activity#br.com.virtuallab.motorprobe.ProbeActivity
+ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:5:9-10:20
+	android:exported
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:5:49-72
+	android:name
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:5:19-48
+intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER
+ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:6:13-9:29
+action#android.intent.action.MAIN
+ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:7:17-69
+	android:name
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:7:25-66
+category#android.intent.category.LAUNCHER
+ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:8:17-77
+	android:name
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:8:27-74
+activity#br.com.virtuallab.motorprobe.ReturnActivity
+ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:11:9-77
+	android:exported
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:11:50-74
+	android:name
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:11:19-49
+receiver#br.com.virtuallab.motorprobe.ProbeReceiver
+ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:12:9-76
+	android:exported
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:12:49-73
+	android:name
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:12:19-48
+service#br.com.virtuallab.motorprobe.ProbeService
+ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:13:9-74
+	android:exported
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:13:47-71
+	android:name
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:13:18-46
+service#br.com.virtuallab.motorprobe.ProbeJob
+ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:14:9-126
+	android:exported
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:14:43-66
+	android:permission
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:14:67-123
+	android:name
+		ADDED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml:14:18-42
+uses-sdk
+INJECTED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml
+INJECTED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from /home/user/virtual-lab/motorfixture/src/main/AndroidManifest.xml

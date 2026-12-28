@@ -590,7 +590,7 @@ index 6ef4967..a639527 100644
      public void startActivity(Intent intent, int userId) {
          UserSpace userSpace = getOrCreateSpaceLocked(userId);
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/BPackageManagerService.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/BPackageManagerService.java
-index 06bdceb..a6c78c4 100644
+index 06bdceb..50903c8 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/BPackageManagerService.java
 +++ b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/BPackageManagerService.java
 @@ -63,6 +63,12 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
@@ -665,7 +665,22 @@ index 06bdceb..a6c78c4 100644
      @Override
      public boolean isInstalled(String packageName, int userId) {
          if (!sUserManager.exists(userId)) return false;
-@@ -716,9 +763,19 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
+@@ -688,7 +735,13 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
+                 Slog.w(TAG, "Installing potentially BlackBox-related app: " + packageName + ". Proceed with caution.");
+             }
+ 
+-            boolean support = AbiUtils.isSupport(apkFile);
++            List<File> parts = new ArrayList<>();
++            parts.add(apkFile);
++            if (option.isFlag(InstallOption.FLAG_SYSTEM)) {
++                String[] splits = BlackBoxCore.getPackageManager().getApplicationInfo(packageName, 0).splitSourceDirs;
++                if (splits != null) for (String split : splits) parts.add(new File(split));
++            }
++            boolean support = AbiUtils.isSupport(parts.toArray(new File[0]));
+             if (!support) {
+                 String msg = packageArchiveInfo.applicationInfo.loadLabel(BlackBoxCore.getPackageManager()) + "[" + packageArchiveInfo.packageName + "]";
+                 return result.installError(packageArchiveInfo.packageName,
+@@ -716,9 +769,19 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
                  bPackageSettings.setInstalled(true, userId);
                  bPackageSettings.save();
              }
@@ -973,6 +988,2212 @@ index 5cffce0..03be29a 100644
      }
  
      public int startActivityAms(int userId, Intent intent, String resolvedType, IBinder resultTo, String resultWho, int requestCode, int flags, Bundle options) {
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IActivityManagerProxy.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IActivityManagerProxy.java
+index 333c3e9..c1dc2d5 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IActivityManagerProxy.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IActivityManagerProxy.java
+@@ -540,14 +540,27 @@ public class IActivityManagerProxy extends ClassInvocationStub {
+                                 intent,
+                                 BActivityThread.getUserId()
+                         );
++                        identify(broadcastShadow, intent, type);
+                         intents[i] = broadcastShadow;
+                         break;
+                     case ActivityManagerCompat.INTENT_SENDER_ACTIVITY:
+                         Intent shadow = new Intent();
+                         shadow.setComponent(new ComponentName(BlackBoxCore.getHostPkg(), ProxyManifest.getProxyPendingActivity(BActivityThread.getAppPid())));
+                         ProxyPendingRecord.saveStub(shadow, intent, BActivityThread.getUserId());
++                        identify(shadow, intent, type);
+                         intents[i] = shadow;
+                         break;
++                    case ActivityManagerCompat.INTENT_SENDER_SERVICE:
++                    case INTENT_SENDER_FOREGROUND_SERVICE:
++                        // VGG: Android does not know the guest's service; our receiver starts it through the engine.
++                        Intent serviceShadow = new Intent();
++                        serviceShadow.setComponent(new ComponentName(BlackBoxCore.getHostPkg(), ProxyBroadcastReceiver.class.getName()));
++                        ProxyBroadcastRecord.saveServiceStub(serviceShadow, intent, BActivityThread.getUserId(),
++                                type == INTENT_SENDER_FOREGROUND_SERVICE);
++                        identify(serviceShadow, intent, type);
++                        intents[i] = serviceShadow;
++                        args[0] = ActivityManagerCompat.INTENT_SENDER_BROADCAST;
++                        break;
+                 }
+             }
+             IInterface invoke = (IInterface) method.invoke(who, args);
+@@ -561,6 +574,23 @@ public class IActivityManagerProxy extends ClassInvocationStub {
+             return invoke;
+         }
+ 
++        private static final int INTENT_SENDER_FOREGROUND_SERVICE = 5;
++
++        /**
++         * VGG: Android tells PendingIntents apart by what Intent.filterEquals compares. All shadows had the same component
++         * and nothing else, so two different actions of an app with the same request code replaced each other.
++         */
++        private static void identify(Intent shadow, Intent target, int type) {
++            Intent key = new Intent(target);
++            key.replaceExtras((Bundle) null);
++            key.setClipData(null);
++            key.setFlags(0);
++            key.setSourceBounds(null);
++            String id = "vgg:" + BActivityThread.getAppPackageName() + ":" + type + ":" + key.toUri(Intent.URI_INTENT_SCHEME);
++            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) shadow.setIdentifier(id);
++            else shadow.setAction(id);
++        }
++
+         private int getIntentsIndex(Object[] args) {
+             for (int i = 0; i < args.length; i++) {
+                 if (args[i] instanceof Intent[]) {
+@@ -695,7 +725,14 @@ public class IActivityManagerProxy extends ClassInvocationStub {
+ 
+         @Override
+         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            return 0;
++            // VGG: used to return "sent" without sending, so whatever the app was waiting for never came.
++            // The intents were adapted when the PendingIntent was created; Android can deliver them.
++            try {
++                return method.invoke(who, args);
++            } catch (java.lang.reflect.InvocationTargetException e) {
++                Slog.w(TAG, "VGG: PendingIntent not sent", e.getCause());
++                return -96; // ActivityManager.START_CANCELED: the app gets CanceledException
++            }
+         }
+     }
+ 
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IConnectivityManagerProxy.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IConnectivityManagerProxy.java
+index 1a0c97f..1f163aa 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IConnectivityManagerProxy.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IConnectivityManagerProxy.java
+@@ -1,27 +1,22 @@
+ package top.niunaijun.blackbox.fake.service;
+ 
+ import android.content.Context;
+-import android.net.ConnectivityManager;
+-import android.net.NetworkInfo;
+-import android.net.Network;
+-import android.net.LinkProperties;
+ 
++import java.lang.reflect.InvocationTargetException;
+ import java.lang.reflect.Method;
+-import java.lang.reflect.Constructor;
+-import java.lang.reflect.Array;
+-import java.net.InetAddress;
+-import java.util.ArrayList;
+-import java.util.List;
+ 
+ import black.android.net.BRIConnectivityManagerStub;
+ import black.android.os.BRServiceManager;
+ import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
+ import top.niunaijun.blackbox.fake.hook.ScanClass;
+-import top.niunaijun.blackbox.fake.hook.MethodHook;
+-import top.niunaijun.blackbox.fake.hook.ProxyMethod;
+-import top.niunaijun.blackbox.utils.Slog;
++import top.niunaijun.blackbox.utils.MethodParameterUtils;
+ 
+ 
++/**
++ * VGG: guests get Android's real answer. The previous hooks always reported a connected, validated Wi-Fi network (even in
++ * airplane mode) and hid failed callback registrations, so a game waited forever instead of going offline or warning.
++ * Only the caller package has to be adapted: Android checks it against the UID, which is ours.
++ */
+ @ScanClass(VpnCommonProxy.class)
+ public class IConnectivityManagerProxy extends BinderInvocationStub {
+     public static final String TAG = "IConnectivityManagerProxy";
+@@ -41,1482 +36,17 @@ public class IConnectivityManagerProxy extends BinderInvocationStub {
+     }
+ 
+     @Override
+-    public boolean isBadEnv() {
+-        return false;
+-    }
+-
+-    
+-    private static Object createNetworkInfo(int type, int subType, String typeName, String subTypeName) {
+-        try {
+-            if (android.os.Build.VERSION.SDK_INT >= 30) {
+-                
+-                NetworkInfo networkInfo = new NetworkInfo(type, subType, typeName, subTypeName);
+-                networkInfo.setDetailedState(NetworkInfo.DetailedState.CONNECTED, null, null);
+-                return networkInfo;
+-            } else {
+-                
+-                try {
+-                    Class<?> networkInfoClass = Class.forName("android.net.NetworkInfo");
+-                    Constructor<?> constructor = networkInfoClass.getDeclaredConstructor(int.class, int.class, String.class, String.class);
+-                    constructor.setAccessible(true);
+-                    
+-                    Object networkInfo = constructor.newInstance(type, subType, typeName, subTypeName);
+-                    
+-                    
+-                    Method setDetailedStateMethod = networkInfoClass.getDeclaredMethod("setDetailedState", 
+-                        NetworkInfo.DetailedState.class, String.class, String.class);
+-                    setDetailedStateMethod.invoke(networkInfo, NetworkInfo.DetailedState.CONNECTED, null, null);
+-                    
+-                    return networkInfo;
+-                } catch (Exception e) {
+-                    Slog.w(TAG, "Failed to create NetworkInfo via reflection: " + e.getMessage());
+-                    return null;
+-                }
+-            }
+-        } catch (Exception e) {
+-            Slog.e(TAG, "Failed to create NetworkInfo: " + e.getMessage());
+-            return null;
+-        }
+-    }
+-
+-    
+-    private static Object createNetworkInfoArray() {
+-        try {
+-            if (android.os.Build.VERSION.SDK_INT >= 30) {
+-                
+-                NetworkInfo wifi = new NetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-                wifi.setDetailedState(NetworkInfo.DetailedState.CONNECTED, null, null);
+-                NetworkInfo mobile = new NetworkInfo(ConnectivityManager.TYPE_MOBILE, 0, "MOBILE", "");
+-                mobile.setDetailedState(NetworkInfo.DetailedState.CONNECTED, null, null);
+-                return new NetworkInfo[] { wifi, mobile };
+-            } else {
+-                
+-                try {
+-                    Class<?> networkInfoClass = Class.forName("android.net.NetworkInfo");
+-                    Constructor<?> constructor = networkInfoClass.getDeclaredConstructor(int.class, int.class, String.class, String.class);
+-                    constructor.setAccessible(true);
+-                    
+-                    
+-                    Object wifi = constructor.newInstance(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-                    Method setDetailedStateMethod = networkInfoClass.getDeclaredMethod("setDetailedState", 
+-                        NetworkInfo.DetailedState.class, String.class, String.class);
+-                    setDetailedStateMethod.invoke(wifi, NetworkInfo.DetailedState.CONNECTED, null, null);
+-                    
+-                    
+-                    Object mobile = constructor.newInstance(ConnectivityManager.TYPE_MOBILE, 0, "MOBILE", "");
+-                    setDetailedStateMethod.invoke(mobile, NetworkInfo.DetailedState.CONNECTED, null, null);
+-                    
+-                    
+-                    Object[] networkInfoArray = (Object[]) java.lang.reflect.Array.newInstance(networkInfoClass, 2);
+-                    java.lang.reflect.Array.set(networkInfoArray, 0, wifi);
+-                    java.lang.reflect.Array.set(networkInfoArray, 1, mobile);
+-                    
+-                    return networkInfoArray;
+-                } catch (Exception e) {
+-                    Slog.w(TAG, "Failed to create NetworkInfo array via reflection: " + e.getMessage());
+-                    return new Object[0];
+-                }
+-            }
+-        } catch (Exception e) {
+-            Slog.e(TAG, "Failed to create fallback NetworkInfo array: " + e.getMessage());
+-            return new Object[0];
+-        }
+-    }
+-
+-    
+-    private static Object createNetworkCapabilities() {
++    public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
++        MethodParameterUtils.replaceFirstAppPkg(args);
+         try {
+-            
+-            Class<?> networkCapabilitiesClass = Class.forName("android.net.NetworkCapabilities");
+-            Constructor<?> constructor = networkCapabilitiesClass.getDeclaredConstructor();
+-            constructor.setAccessible(true);
+-            Object nc = constructor.newInstance();
+-            
+-            
+-            try {
+-                Method addTransportTypeMethod = nc.getClass().getMethod("addTransportType", int.class);
+-                addTransportTypeMethod.invoke(nc, android.net.NetworkCapabilities.TRANSPORT_WIFI);
+-                addTransportTypeMethod.invoke(nc, android.net.NetworkCapabilities.TRANSPORT_CELLULAR);
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Could not add transport types: " + e.getMessage());
+-            }
+-
+-            
+-            try {
+-                Method addCapabilityMethod = nc.getClass().getMethod("addCapability", int.class);
+-                addCapabilityMethod.invoke(nc, android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+-                addCapabilityMethod.invoke(nc, android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+-                addCapabilityMethod.invoke(nc, android.net.NetworkCapabilities.NET_CAPABILITY_TRUSTED);
+-                addCapabilityMethod.invoke(nc, android.net.NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED);
+-                addCapabilityMethod.invoke(nc, android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN);
+-                addCapabilityMethod.invoke(nc, android.net.NetworkCapabilities.NET_CAPABILITY_NOT_CONGESTED);
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Could not add capabilities: " + e.getMessage());
+-            }
+-            
+-            return nc;
+-        } catch (Exception e) {
+-            Slog.w(TAG, "Failed to create NetworkCapabilities via reflection: " + e.getMessage());
+-            return null;
+-        }
+-    }
+-
+-    
+-    private static Object createLinkProperties() {
+-        try {
+-            
+-            Class<?> linkPropertiesClass = Class.forName("android.net.LinkProperties");
+-            Constructor<?> constructor = linkPropertiesClass.getDeclaredConstructor();
+-            constructor.setAccessible(true);
+-            Object linkProperties = constructor.newInstance();
+-            
+-            
+-            java.util.List<java.net.InetAddress> dnsServers = new java.util.ArrayList<>();
+-            try {
+-                dnsServers.add(java.net.InetAddress.getByName("8.8.8.8"));
+-                dnsServers.add(java.net.InetAddress.getByName("8.8.4.4"));
+-                
+-                
+-                Method setDnsServersMethod = linkProperties.getClass().getMethod("setDnsServers", java.util.List.class);
+-                setDnsServersMethod.invoke(linkProperties, dnsServers);
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Could not set DNS servers: " + e.getMessage());
+-            }
+-            
+-            return linkProperties;
+-        } catch (Exception e) {
+-            Slog.w(TAG, "Failed to create LinkProperties via reflection: " + e.getMessage());
+-            return null;
+-        }
+-    }
+-
+-
+-
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfo extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for getNetworkInfo");
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo, creating fallback: " + e.getMessage());
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo: " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    @ProxyMethod("getAllNetworkInfo")
+-    public static class GetAllNetworkInfo extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo array for getAllNetworkInfo");
+-                return createNetworkInfoArray();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getAllNetworkInfo, creating fallback: " + e.getMessage());
+-                return createNetworkInfoArray();
+-            }
+-        }
+-        
+-        private Object createNetworkInfoArray() {
+-            try {
+-                
+-                return IConnectivityManagerProxy.createNetworkInfoArray();
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo array: " + e.getMessage());
+-                return new Object[0];
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getAllNetworks")
+-    public static class GetAllNetworks extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    
+-                    if (Array.getLength(result) > 0) {
+-                         return result;
+-                    }
+-                }
+-            } catch (Exception e) {
+-                
+-            }
+-
+-            Slog.d(TAG, "Creating fallback Network[] for getAllNetworks");
+-            
+-            
+-            try {
+-                 
+-                 Method getActiveNetworkMethod = null;
+-                 try {
+-                     getActiveNetworkMethod = who.getClass().getMethod("getActiveNetwork");
+-                 } catch (NoSuchMethodException e) {
+-                     
+-                     for (Method m : who.getClass().getMethods()) {
+-                         if (m.getName().equals("getActiveNetwork")) {
+-                             getActiveNetworkMethod = m;
+-                             break;
+-                         }
+-                     }
+-                 }
+-
+-                 if (getActiveNetworkMethod != null) {
+-                     Object activeNetwork = getActiveNetworkMethod.invoke(who);
+-                     if (activeNetwork != null) {
+-                         Class<?> networkClass = activeNetwork.getClass();
+-                         Object networkArray = Array.newInstance(networkClass, 1);
+-                         Array.set(networkArray, 0, activeNetwork);
+-                         Slog.d(TAG, "Refilled getAllNetworks with Active Network: " + activeNetwork);
+-                         return networkArray;
+-                     }
+-                 }
+-            } catch (Exception e) {
+-                 Slog.w(TAG, "Failed to use Active Network for fallback: " + e.getMessage());
+-            }
+-
+-            
+-            try {
+-                Class<?> networkClass = Class.forName("android.net.Network");
+-                Object networkArray = Array.newInstance(networkClass, 1);
+-                
+-                
+-                
+-                Constructor<?> constructor = networkClass.getConstructor(int.class);
+-                Object network = constructor.newInstance(1);
+-                
+-                Array.set(networkArray, 0, network);
+-                return networkArray;
+-            } catch (Exception e) {
+-                 Slog.w(TAG, "Failed to create fallback Network[]: " + e.getMessage());
+-                 return method.invoke(who, args);
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkCapabilities")
+-    public static class GetNetworkCapabilities extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            if (android.os.Build.VERSION.SDK_INT >= 21) {
+-                try {
+-                    
+-                    Object result = method.invoke(who, args);
+-                    if (result != null) {
+-                        
+-                        try {
+-                            Method addCapabilityMethod = result.getClass().getMethod("addCapability", int.class);
+-                            addCapabilityMethod.setAccessible(true);
+-                            addCapabilityMethod.invoke(result, 12); 
+-                            addCapabilityMethod.invoke(result, 16); 
+-                        } catch (Exception e) {
+-                             
+-                            e.printStackTrace();
+-                        }
+-                        return result;
+-                    }
+-
+-                    
+-                    Object nc;
+-                    
+-                    nc = IConnectivityManagerProxy.createNetworkCapabilities();
+-                    
+-                    if (nc != null) {
+-                        Slog.d(TAG, "Created enhanced NetworkCapabilities for sandboxed app (fallback)");
+-                        return nc;
+-                    }
+-                } catch (Exception e) {
+-                    Slog.w(TAG, "Error creating NetworkCapabilities: " + e.getMessage());
+-                }
+-            }
+-            return method.invoke(who, args);
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getActiveNetwork")
+-    public static class GetActiveNetwork extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            if (android.os.Build.VERSION.SDK_INT >= 21) {
+-                try {
+-                    
+-                    Object result = method.invoke(who, args);
+-                    if (result != null) {
+-                        return result;
+-                    }
+-
+-                    
+-                    
+-                    android.net.Network network;
+-                    try {
+-                        
+-                        Constructor<android.net.Network> constructor = android.net.Network.class.getConstructor(int.class);
+-                        network = constructor.newInstance(1);
+-                    } catch (Exception e) {
+-                        
+-                        try {
+-                            Constructor<android.net.Network> defaultConstructor = android.net.Network.class.getDeclaredConstructor();
+-                            defaultConstructor.setAccessible(true);
+-                            network = defaultConstructor.newInstance();
+-                        } catch (Exception e2) {
+-                            
+-                            Slog.w(TAG, "Could not create Network object, falling back to original method");
+-                            return method.invoke(who, args);
+-                        }
+-                    }
+-                    Slog.d(TAG, "Created mock Network object for sandboxed app (fallback)");
+-                    return network;
+-                } catch (Exception e) {
+-                    Slog.w(TAG, "Error creating Network object: " + e.getMessage());
+-                }
+-            }
+-            return method.invoke(who, args);
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getActiveNetworkInfo")
+-    public static class GetActiveNetworkInfo extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            try {
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    
+-                    try {
+-                        Method setDetailedState = result.getClass().getMethod("setDetailedState", 
+-                             android.net.NetworkInfo.DetailedState.class, String.class, String.class);
+-                        setDetailedState.setAccessible(true);
+-                        setDetailedState.invoke(result, android.net.NetworkInfo.DetailedState.CONNECTED, null, null);
+-                    } catch (Exception e) {
+-                         
+-                    }
+-                    return result;
+-                }
+-            } catch (Exception e) {
+-                
+-            }
+-            Slog.d(TAG, "Creating fallback NetworkInfo for getActiveNetworkInfo");
+-            return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getLinkProperties")
+-    public static class GetLinkProperties extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            if (android.os.Build.VERSION.SDK_INT >= 21) {
+-                try {
+-                    
+-                    Object result = method.invoke(who, args);
+-                    if (result != null) {
+-                        return result;
+-                    }
+-
+-                    
+-                    Object linkProperties = IConnectivityManagerProxy.createLinkProperties();
+-                    
+-                    if (linkProperties != null) {
+-                        Slog.d(TAG, "Created LinkProperties with DNS configuration for sandboxed app (fallback)");
+-                        return linkProperties;
+-                    }
+-                } catch (Exception e) {
+-                    Slog.w(TAG, "Error creating LinkProperties: " + e.getMessage());
+-                }
+-            }
+-            return method.invoke(who, args);
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getPrivateDnsServerName")
+-    public static class GetPrivateDnsServerName extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            
+-            Slog.d(TAG, "Disabling private DNS for sandboxed app");
+-            return null;
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("isPrivateDnsActive")
+-    public static class IsPrivateDnsActive extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            
+-            Slog.d(TAG, "Private DNS disabled for sandboxed app");
+-            return false;
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getDnsServers")
+-    public static class GetDnsServers extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            try {
+-                
+-                java.util.List<java.net.InetAddress> dnsServers = new java.util.ArrayList<>();
+-                dnsServers.add(java.net.InetAddress.getByName("8.8.8.8"));
+-                dnsServers.add(java.net.InetAddress.getByName("8.8.4.4"));
+-                Slog.d(TAG, "Returning system DNS servers for sandboxed app");
+-                return dnsServers;
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error creating DNS servers list: " + e.getMessage());
+-                return method.invoke(who, args);
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("isNetworkValidated")
+-    public static class IsNetworkValidated extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            
+-            Slog.d(TAG, "Network validation enabled for sandboxed app");
+-            return true;
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("requestNetwork")
+-    public static class RequestNetwork extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting requestNetwork call for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    Slog.d(TAG, "requestNetwork succeeded via original method");
+-                    return result;
+-                }
+-                
+-                
+-                Slog.w(TAG, "requestNetwork failed, creating fallback result");
+-                return createMockNetworkRequestResult();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in requestNetwork, creating fallback: " + e.getMessage());
+-                return createMockNetworkRequestResult();
+-            }
+-        }
+-        
+-        private Object createMockNetworkRequestResult() {
+-            try {
+-                
+-                
+-                if (android.os.Build.VERSION.SDK_INT >= 21) {
+-                    
+-                    Class<?> networkRequestClass = Class.forName("android.net.NetworkRequest");
+-                    if (networkRequestClass != null) {
+-                        Slog.d(TAG, "Created fallback NetworkRequest for internet access");
+-                        return null; 
+-                    }
+-                }
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Could not create NetworkRequest fallback: " + e.getMessage());
+-            }
+-            return null;
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("registerNetworkCallback")
+-    public static class RegisterNetworkCallback extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting registerNetworkCallback for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                Slog.d(TAG, "Network callback registration successful");
+-                return result;
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Network callback registration failed: " + e.getMessage());
+-                
+-                return 0;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("registerDefaultNetworkCallback")
+-    public static class RegisterDefaultNetworkCallback extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting registerDefaultNetworkCallback for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                Slog.d(TAG, "Default network callback registration successful");
+-                return result;
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Default network callback registration failed: " + e.getMessage());
+-                
+-                return 0;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getActiveNetworkInfoForUid")
+-    public static class GetActiveNetworkInfoForUid extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getActiveNetworkInfoForUid for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    
+-                    try {
+-                        Method setDetailedState = result.getClass().getMethod("setDetailedState", 
+-                             android.net.NetworkInfo.DetailedState.class, String.class, String.class);
+-                        setDetailedState.setAccessible(true);
+-                        setDetailedState.invoke(result, android.net.NetworkInfo.DetailedState.CONNECTED, null, null);
+-                    } catch (Exception e) {
+-                         
+-                    }
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for UID");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getActiveNetworkInfoForUid, creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for UID: " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("addDefaultNetworkActiveListener")
+-    public static class AddDefaultNetworkActiveListener extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting addDefaultNetworkActiveListener for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                Slog.d(TAG, "Default network active listener added successfully");
+-                return result;
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Default network active listener failed: " + e.getMessage());
+-                
+-                return 0;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("removeDefaultNetworkActiveListener")
+-    public static class RemoveDefaultNetworkActiveListener extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting removeDefaultNetworkActiveListener for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                Slog.d(TAG, "Default network active listener removed successfully");
+-                return result;
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Default network active listener removal failed: " + e.getMessage());
+-                
+-                return 0;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("isActiveNetworkMetered")
+-    public static class IsActiveNetworkMetered extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting isActiveNetworkMetered for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "isActiveNetworkMetered failed, returning false for full access");
+-                return false;
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in isActiveNetworkMetered, returning false: " + e.getMessage());
+-                return false;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkForType")
+-    public static class GetNetworkForType extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkForType for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                if (android.os.Build.VERSION.SDK_INT >= 21) {
+-                    try {
+-                        
+-                        android.net.Network network;
+-                        try {
+-                            
+-                            Constructor<android.net.Network> constructor = android.net.Network.class.getConstructor(int.class);
+-                            network = constructor.newInstance(1);
+-                        } catch (Exception e) {
+-                            
+-                            try {
+-                                Constructor<android.net.Network> defaultConstructor = android.net.Network.class.getDeclaredConstructor();
+-                                defaultConstructor.setAccessible(true);
+-                                network = defaultConstructor.newInstance();
+-                            } catch (Exception e2) {
+-                                
+-                                Slog.w(TAG, "Could not create Network object, returning null");
+-                                return null;
+-                            }
+-                        }
+-                        Slog.d(TAG, "Created fallback Network for type");
+-                        return network;
+-                    } catch (Exception e) {
+-                        Slog.w(TAG, "Failed to create fallback Network: " + e.getMessage());
+-                    }
+-                }
+-                
+-                return null;
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkForType: " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("registerNetworkCallback")
+-    public static class RegisterNetworkCallbackWithRequest extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting registerNetworkCallback with NetworkRequest for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                Slog.d(TAG, "Network callback registration with request successful");
+-                return result;
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Network callback registration with request failed: " + e.getMessage());
+-                
+-                return 0;
+-            }
++            return super.invoke(proxy, method, args);
++        } catch (InvocationTargetException e) {
++            throw e.getCause() != null ? e.getCause() : e;
+         }
+     }
+ 
+-    
+-    @ProxyMethod("unregisterNetworkCallback")
+-    public static class UnregisterNetworkCallback extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting unregisterNetworkCallback for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                Slog.d(TAG, "Network callback unregistration successful");
+-                return result;
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Network callback unregistration failed: " + e.getMessage());
+-                
+-                return 0;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithNetwork extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with Network parameter for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    
+-                    try {
+-                        Method setDetailedState = result.getClass().getMethod("setDetailedState", 
+-                             android.net.NetworkInfo.DetailedState.class, String.class, String.class);
+-                        setDetailedState.setAccessible(true);
+-                        setDetailedState.invoke(result, android.net.NetworkInfo.DetailedState.CONNECTED, null, null);
+-                    } catch (Exception e) {
+-                         
+-                    }
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for Network parameter");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with Network, creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for Network: " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithInt extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with int parameter for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    
+-                    try {
+-                        Method setDetailedState = result.getClass().getMethod("setDetailedState", 
+-                             android.net.NetworkInfo.DetailedState.class, String.class, String.class);
+-                        setDetailedState.setAccessible(true);
+-                        setDetailedState.invoke(result, android.net.NetworkInfo.DetailedState.CONNECTED, null, null);
+-                    } catch (Exception e) {
+-                         
+-                    }
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for int parameter");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with int, creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for int: " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String, creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String: " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString2 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (2) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (2)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (2), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (2): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString3 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (3) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (3)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (3), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (3): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString4 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (4) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (4)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (4), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (4): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString5 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (5) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (5)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (5), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (5): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString6 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (6) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (6)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (6), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (6): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString7 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (7) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (7)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (7), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (7): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString8 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (8) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (8)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (8), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (8): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString9 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (9) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (9)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (9), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (9): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString10 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (10) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (10)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (10), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (10): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString11 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (11) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (11)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (11), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (11): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString12 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (12) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (12)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (12), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (12): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString13 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (13) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (13)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (13), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (13): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString14 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (14) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (14)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (14), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (14): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString15 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (15) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (15)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (15), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (15): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString16 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (16) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (16)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (16), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (16): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString17 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (17) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (17)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (17), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (17): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString18 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (18) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (18)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (18), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (18): " + e.getMessage());
+-                return null;
+-            }
+-        }
+-    }
+-
+-    
+-    @ProxyMethod("getNetworkInfo")
+-    public static class GetNetworkInfoWithString19 extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            Slog.d(TAG, "Intercepting getNetworkInfo with String parameter (19) for internet access");
+-            try {
+-                
+-                Object result = method.invoke(who, args);
+-                if (result != null) {
+-                    return result;
+-                }
+-                
+-                
+-                Slog.d(TAG, "Creating fallback NetworkInfo for String parameter (19)");
+-                return createBasicNetworkInfo();
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Error in getNetworkInfo with String (19), creating fallback: " + e.getMessage());
+-                return createBasicNetworkInfo();
+-            }
+-        }
+-        
+-        private Object createBasicNetworkInfo() {
+-            try {
+-                
+-                return createNetworkInfo(ConnectivityManager.TYPE_WIFI, 0, "WIFI", "");
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Failed to create fallback NetworkInfo for String (19): " + e.getMessage());
+-                return null;
+-            }
+-        }
++    @Override
++    public boolean isBadEnv() {
++        return false;
+     }
+ }
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IJobServiceProxy.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IJobServiceProxy.java
+index 71cc2cc..d0974af 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IJobServiceProxy.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IJobServiceProxy.java
+@@ -1,6 +1,7 @@
+ package top.niunaijun.blackbox.fake.service;
+ 
+ import android.app.job.JobInfo;
++import android.app.job.JobScheduler;
+ import android.content.Context;
+ import android.os.IBinder;
+ 
+@@ -14,7 +15,6 @@ import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
+ import top.niunaijun.blackbox.fake.hook.MethodHook;
+ import top.niunaijun.blackbox.fake.hook.ProxyMethod;
+ import top.niunaijun.blackbox.utils.Slog;
+-import top.niunaijun.blackbox.utils.UIDSpoofingHelper;
+ 
+ 
+ public class IJobServiceProxy extends BinderInvocationStub {
+@@ -35,165 +35,56 @@ public class IJobServiceProxy extends BinderInvocationStub {
+         replaceSystemService(Context.JOB_SCHEDULER_SERVICE);
+     }
+ 
++    /** VGG: Android 14 put a namespace (usually null) before the job, so arguments are found by type, not by position. */
++    private static int indexOf(Object[] args, Class<?> type) {
++        for (int i = 0; args != null && i < args.length; i++) {
++            if (type.isInstance(args[i])) return i;
++        }
++        return -1;
++    }
++
++    /** schedule(job) and enqueue(job, work); on Android 14+ both start with the namespace. */
+     @ProxyMethod("schedule")
+     public static class Schedule extends MethodHook {
+         @Override
+         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            try {
+-                
+-                if (args == null || args.length == 0) {
+-                    Slog.w(TAG, "Schedule: No arguments provided, returning RESULT_FAILURE");
+-                    return 0; 
+-                }
+-                
+-                if (args[0] == null) {
+-                    Slog.w(TAG, "Schedule: args[0] is null, returning RESULT_FAILURE");
+-                    return 0; 
+-                }
+-                
+-                if (!(args[0] instanceof JobInfo)) {
+-                    Slog.w(TAG, "Schedule: args[0] is not JobInfo: " + args[0].getClass().getSimpleName());
+-                    
+-                    return handleNonJobInfoSchedule(who, method, args);
+-                }
+-                
+-                JobInfo jobInfo = (JobInfo) args[0];
+-                Slog.d(TAG, "Schedule: Processing JobInfo for package: " + jobInfo.getService().getPackageName());
+-                
+-                
+-                try {
+-                    JobInfo proxyJobInfo = BlackBoxCore.getBJobManager().schedule(jobInfo);
+-                    if (proxyJobInfo != null) {
+-                        args[0] = proxyJobInfo;
+-                        Slog.d(TAG, "Schedule: Successfully created proxy JobInfo");
+-                        return method.invoke(who, args);
+-                    }
+-                } catch (Exception e) {
+-                    Slog.w(TAG, "Schedule: BlackBox job manager failed, trying system fallback", e);
+-                }
+-                
+-                
+-                return scheduleWithUIDSpoofing(who, method, args, jobInfo);
+-                
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Schedule: Error processing job", e);
+-                
+-                
+-                if (isUIDValidationError(e)) {
+-                    Slog.w(TAG, "UID validation failed for job scheduling, returning RESULT_FAILURE: " + e.getCause().getMessage());
+-                    return 0; 
+-                }
+-                
+-                
+-                try {
+-                    return method.invoke(who, args);
+-                } catch (Exception fallbackException) {
+-                    Slog.e(TAG, "Schedule: Fallback also failed", fallbackException);
+-                    return 0; 
+-                }
++            int index = indexOf(args, JobInfo.class);
++            if (index < 0) {
++                Slog.w(TAG, "VGG: " + method.getName() + " without a JobInfo");
++                return JobScheduler.RESULT_FAILURE;
+             }
+-        }
+-        
+-        
+-        private Object handleNonJobInfoSchedule(Object who, Method method, Object[] args) throws Throwable {
+             try {
+-                
+-                if (args[0] instanceof String) {
+-                    String workId = (String) args[0];
+-                    Slog.d(TAG, "Schedule: Handling WorkManager string ID: " + workId);
+-                    
+-                    
+-                    JobInfo minimalJobInfo = createMinimalJobInfo(workId);
+-                    if (minimalJobInfo != null) {
+-                        args[0] = minimalJobInfo;
+-                        return method.invoke(who, args);
+-                    }
++                JobInfo proxy = BlackBoxCore.getBJobManager().schedule((JobInfo) args[index]);
++                if (proxy == null) {
++                    Slog.w(TAG, "VGG: the engine returned no job for " + args[index]);
++                    return JobScheduler.RESULT_FAILURE;
+                 }
+-                
+-                
++                args[index] = proxy;
+                 return method.invoke(who, args);
+             } catch (Exception e) {
+-                Slog.w(TAG, "Schedule: Failed to handle non-JobInfo schedule", e);
+-                return 0; 
++                Slog.w(TAG, "VGG: job not scheduled: " + args[index], e);
++                return JobScheduler.RESULT_FAILURE;
+             }
+         }
+-        
+-        
+-        private Object scheduleWithUIDSpoofing(Object who, Method method, Object[] args, JobInfo jobInfo) throws Throwable {
+-            try {
+-                
+-                String targetPackage = jobInfo.getService().getPackageName();
+-                Slog.d(TAG, "Schedule: Attempting UID spoofing for package: " + targetPackage);
+-                
+-                
+-                UIDSpoofingHelper.logUIDInfo("job_schedule", targetPackage);
+-                
+-                
+-                if (UIDSpoofingHelper.needsUIDSpoofing("job_schedule", targetPackage)) {
+-                    Slog.d(TAG, "Schedule: UID spoofing needed, attempting to bypass validation");
+-                    
+-                    
+-                    
+-                    Slog.w(TAG, "Schedule: UID spoofing not fully implemented, returning RESULT_FAILURE");
+-                    return 0; 
+-                } else {
+-                    Slog.d(TAG, "Schedule: No UID spoofing needed, proceeding normally");
+-                    return method.invoke(who, args);
+-                }
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Schedule: UID spoofing failed", e);
+-                return 0; 
+-            }
+-        }
+-        
+-        
+-        private JobInfo createMinimalJobInfo(String workId) {
+-            try {
+-                
+-                
+-                Slog.d(TAG, "Schedule: Creating minimal JobInfo for work ID: " + workId);
+-                return null; 
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Schedule: Failed to create minimal JobInfo", e);
+-                return null;
+-            }
+-        }
+-        
+-        
+-        private boolean isUIDValidationError(Exception e) {
+-            if (e.getCause() instanceof IllegalArgumentException) {
+-                String message = e.getCause().getMessage();
+-                return message != null && message.contains("cannot schedule job");
+-            }
+-            
+-            if (e.getCause() instanceof android.os.RemoteException) {
+-                String message = e.getCause().getMessage();
+-                return message != null && message.contains("cannot schedule job");
+-            }
+-            
+-            return false;
+-        }
++    }
++
++    @ProxyMethod("enqueue")
++    public static class Enqueue extends Schedule {
+     }
+ 
+     @ProxyMethod("cancel")
+     public static class Cancel extends MethodHook {
+         @Override
+         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            try {
+-                Integer jobId = (Integer) args[0];
+-                if (jobId == null) {
+-                    Slog.w(TAG, "Cancel: JobId is null");
+-                    return method.invoke(who, args);
++            int index = indexOf(args, Integer.class);
++            if (index >= 0) {
++                try {
++                    args[index] = BlackBoxCore.getBJobManager().cancel(BActivityThread.getAppConfig().processName, (Integer) args[index]);
++                } catch (Exception e) {
++                    Slog.w(TAG, "VGG: engine did not cancel the job", e);
+                 }
+-                
+-                args[0] = BlackBoxCore.getBJobManager()
+-                        .cancel(BActivityThread.getAppConfig().processName, jobId);
+-                return method.invoke(who, args);
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Cancel: Error canceling job", e);
+-                return method.invoke(who, args);
+             }
++            return method.invoke(who, args);
+         }
+     }
+ 
+@@ -203,152 +94,10 @@ public class IJobServiceProxy extends BinderInvocationStub {
+         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+             try {
+                 BlackBoxCore.getBJobManager().cancelAll(BActivityThread.getAppConfig().processName);
+-                return method.invoke(who, args);
+             } catch (Exception e) {
+-                Slog.e(TAG, "CancelAll: Error canceling all jobs", e);
+-                return method.invoke(who, args);
+-            }
+-        }
+-    }
+-
+-    @ProxyMethod("enqueue")
+-    public static class Enqueue extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            try {
+-                
+-                if (args == null || args.length == 0) {
+-                    Slog.w(TAG, "Enqueue: No arguments provided, returning RESULT_FAILURE");
+-                    return 0; 
+-                }
+-                
+-                if (args[0] == null) {
+-                    Slog.w(TAG, "Enqueue: args[0] is null, returning RESULT_FAILURE");
+-                    return 0; 
+-                }
+-                
+-                if (!(args[0] instanceof JobInfo)) {
+-                    Slog.w(TAG, "Enqueue: args[0] is not JobInfo: " + args[0].getClass().getSimpleName());
+-                    
+-                    return handleNonJobInfoEnqueue(who, method, args);
+-                }
+-                
+-                JobInfo jobInfo = (JobInfo) args[0];
+-                Slog.d(TAG, "Enqueue: Processing JobInfo for package: " + jobInfo.getService().getPackageName());
+-                
+-                
+-                try {
+-                    JobInfo proxyJobInfo = BlackBoxCore.getBJobManager().schedule(jobInfo);
+-                    if (proxyJobInfo != null) {
+-                        args[0] = proxyJobInfo;
+-                        Slog.d(TAG, "Enqueue: Successfully created proxy JobInfo");
+-                        return method.invoke(who, args);
+-                    }
+-                } catch (Exception e) {
+-                    Slog.w(TAG, "Enqueue: BlackBox job manager failed, trying system fallback", e);
+-                }
+-                
+-                
+-                return enqueueWithUIDSpoofing(who, method, args, jobInfo);
+-                
+-            } catch (Exception e) {
+-                Slog.e(TAG, "Enqueue: Error processing job", e);
+-                
+-                
+-                if (isUIDValidationError(e)) {
+-                    Slog.w(TAG, "UID validation failed for job enqueuing, returning RESULT_FAILURE: " + e.getCause().getMessage());
+-                    return 0; 
+-                }
+-                
+-                
+-                try {
+-                    return method.invoke(who, args);
+-                } catch (Exception fallbackException) {
+-                    Slog.e(TAG, "Enqueue: Fallback also failed", fallbackException);
+-                    return 0; 
+-                }
+-            }
+-        }
+-        
+-        
+-        private Object handleNonJobInfoEnqueue(Object who, Method method, Object[] args) throws Throwable {
+-            try {
+-                
+-                if (args[0] instanceof String) {
+-                    String workId = (String) args[0];
+-                    Slog.d(TAG, "Enqueue: Handling WorkManager string ID: " + workId);
+-                    
+-                    
+-                    JobInfo minimalJobInfo = createMinimalJobInfo(workId);
+-                    if (minimalJobInfo != null) {
+-                        args[0] = minimalJobInfo;
+-                        return method.invoke(who, args);
+-                    }
+-                }
+-                
+-                
+-                return method.invoke(who, args);
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Enqueue: Failed to handle non-JobInfo enqueue", e);
+-                return 0; 
+-            }
+-        }
+-        
+-        
+-        private Object enqueueWithUIDSpoofing(Object who, Method method, Object[] args, JobInfo jobInfo) throws Throwable {
+-            try {
+-                
+-                String targetPackage = jobInfo.getService().getPackageName();
+-                Slog.d(TAG, "Enqueue: Attempting UID spoofing for package: " + targetPackage);
+-                
+-                
+-                UIDSpoofingHelper.logUIDInfo("job_enqueue", targetPackage);
+-                
+-                
+-                if (UIDSpoofingHelper.needsUIDSpoofing("job_enqueue", targetPackage)) {
+-                    Slog.d(TAG, "Enqueue: UID spoofing needed, attempting to bypass validation");
+-                    
+-                    
+-                    
+-                    Slog.w(TAG, "Enqueue: UID spoofing not fully implemented, returning RESULT_FAILURE");
+-                    return 0; 
+-                } else {
+-                    Slog.d(TAG, "Enqueue: No UID spoofing needed, proceeding normally");
+-                    return method.invoke(who, args);
+-                }
+-                
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Enqueue: UID spoofing failed", e);
+-                return 0; 
+-            }
+-        }
+-        
+-        
+-        private JobInfo createMinimalJobInfo(String workId) {
+-            try {
+-                
+-                
+-                Slog.d(TAG, "Enqueue: Creating minimal JobInfo for work ID: " + workId);
+-                return null; 
+-            } catch (Exception e) {
+-                Slog.w(TAG, "Enqueue: Failed to create minimal JobInfo", e);
+-                return null;
+-            }
+-        }
+-        
+-        
+-        private boolean isUIDValidationError(Exception e) {
+-            if (e.getCause() instanceof IllegalArgumentException) {
+-                String message = e.getCause().getMessage();
+-                return message != null && message.contains("cannot schedule job");
+-            }
+-            
+-            if (e.getCause() instanceof android.os.RemoteException) {
+-                String message = e.getCause().getMessage();
+-                return message != null && message.contains("cannot schedule job");
++                Slog.w(TAG, "VGG: engine did not cancel the jobs", e);
+             }
+-            
+-            return false;
++            return method.invoke(who, args);
+         }
+     }
+ 
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IPackageManagerProxy.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IPackageManagerProxy.java
+index 517d9ff..f4d4bbf 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IPackageManagerProxy.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IPackageManagerProxy.java
+@@ -132,12 +132,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
+         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+             String packageName = (String) args[0];
+             int flags = MethodParameterUtils.toInt(args[1]);
+-            
+-            
+-            if ("com.android.vending".equals(packageName)) {
+-                return createFakeGooglePlayServicesPackageInfo();
+-            }
+-            
++
+             PackageInfo packageInfo = BlackBoxCore.getBPackageManager().getPackageInfo(packageName, flags, BlackBoxCore.getUserId());
+             if (packageInfo != null) {
+                 
+@@ -159,23 +154,6 @@ public class IPackageManagerProxy extends BinderInvocationStub {
+             }
+             return null;
+         }
+-        
+-        private PackageInfo createFakeGooglePlayServicesPackageInfo() {
+-            PackageInfo packageInfo = new PackageInfo();
+-            packageInfo.packageName = "com.android.vending";
+-            packageInfo.versionName = "33.8.16-21";
+-            packageInfo.versionCode = 83381621;
+-            
+-            ApplicationInfo appInfo = new ApplicationInfo();
+-            appInfo.packageName = "com.android.vending";
+-            appInfo.name = "Google Play Store";
+-            appInfo.flags = ApplicationInfo.FLAG_SYSTEM;
+-            appInfo.uid = 10001; 
+-            packageInfo.applicationInfo = appInfo;
+-            
+-            Slog.d(TAG, "GetPackageInfo: Providing fake Google Play Services info");
+-            return packageInfo;
+-        }
+     }
+ 
+     @ProxyMethod("getPackageUid")
+@@ -368,8 +346,18 @@ public class IPackageManagerProxy extends BinderInvocationStub {
+     public static class GetInstallerPackageName extends MethodHook {
+         @Override
+         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            
+-            return "com.android.vending";
++            // VGG: the real installer of the phone's copy. It used to claim "installed by Google Play" for every app.
++            String packageName = (String) args[0];
++            PackageInfo info = BlackBoxCore.getBPackageManager().getPackageInfo(packageName, 0, BlackBoxCore.getUserId());
++            if (info != null && info.applicationInfo != null && info.applicationInfo.sourceDir != null
++                    && info.applicationInfo.sourceDir.contains("/" + BlackBoxCore.getHostPkg() + "/")) {
++                return null; // added from a file: nobody installed it on the phone
++            }
++            try {
++                return method.invoke(who, args);
++            } catch (java.lang.reflect.InvocationTargetException e) {
++                return null; // not on the phone
++            }
+         }
+     }
+ 
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyBroadcastReceiver.java b/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyBroadcastReceiver.java
+index b6d5cfb..9c1a28c 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyBroadcastReceiver.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyBroadcastReceiver.java
+@@ -21,6 +21,18 @@ public class ProxyBroadcastReceiver extends BroadcastReceiver {
+             return;
+         }
+         PendingResult pendingResult = goAsync();
++        int service = intent.getIntExtra("_B_|_service_", 0);
++        if (service != 0) {
++            // Starting the guest process can take seconds; not on the main thread of the engine service.
++            new Thread(() -> {
++                try {
++                    BlackBoxCore.getBActivityManager().startService(record.mIntent, null, service == 2, record.mUserId);
++                } finally {
++                    pendingResult.finish();
++                }
++            }, "vgg-pending-service").start();
++            return;
++        }
+         try {
+             BlackBoxCore.getBActivityManager().scheduleBroadcastReceiver(record.mIntent, new PendingResultData(pendingResult), record.mUserId);
+         } catch (RemoteException e) {
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyPendingActivity.java b/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyPendingActivity.java
+index e1f57a9..587c259 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyPendingActivity.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyPendingActivity.java
+@@ -25,9 +25,30 @@ public class ProxyPendingActivity extends Activity {
+             return;
+         pendingActivityRecord.mTarget.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+         pendingActivityRecord.mTarget.setExtrasClassLoader(BlackBoxCore.getApplication().getClassLoader());
++        fillIn(pendingActivityRecord.mTarget);
+         startActivity(pendingActivityRecord.mTarget);
+     }
+ 
++    /**
++     * VGG: what the sender added in PendingIntent.send(..., intent) landed on our shadow. A login coming back from the
++     * browser delivers its answer this way. Android itself already ignored it if the PendingIntent is immutable.
++     */
++    private void fillIn(Intent target) {
++        try {
++            Intent sent = new Intent(getIntent());
++            sent.setExtrasClassLoader(BlackBoxCore.getApplication().getClassLoader());
++            sent.removeExtra("_B_|_P_user_id_");
++            sent.removeExtra("_B_|_P_target_");
++            sent.setComponent(null);
++            if (android.os.Build.VERSION.SDK_INT >= 29) sent.setIdentifier(null);
++            else if (sent.getAction() != null && sent.getAction().startsWith("vgg:")) sent.setAction(null);
++            sent.setFlags(sent.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
++            target.fillIn(sent, 0);
++        } catch (RuntimeException e) {
++            Slog.w(TAG, "VGG: extra data of the PendingIntent not delivered", e);
++        }
++    }
++
+     public static class P0 extends ProxyPendingActivity {
+ 
+     }
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/proxy/record/ProxyBroadcastRecord.java b/Bcore/src/main/java/top/niunaijun/blackbox/proxy/record/ProxyBroadcastRecord.java
+index b857aaa..571b736 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/proxy/record/ProxyBroadcastRecord.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/proxy/record/ProxyBroadcastRecord.java
+@@ -17,6 +17,12 @@ public class ProxyBroadcastRecord {
+         shadow.putExtra("_B_|_user_id_", userId);
+     }
+ 
++    /** VGG: the target is a service of the guest, started through the engine. */
++    public static void saveServiceStub(Intent shadow, Intent target, int userId, boolean foreground) {
++        saveStub(shadow, target, userId);
++        shadow.putExtra("_B_|_service_", foreground ? 2 : 1);
++    }
++
+     public static ProxyBroadcastRecord create(Intent intent) {
+         Intent target = intent.getParcelableExtra("_B_|_target_");
+         int userId = intent.getIntExtra("_B_|_user_id_", 0);
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/utils/AbiUtils.java b/Bcore/src/main/java/top/niunaijun/blackbox/utils/AbiUtils.java
+index 4758283..3444e8b 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/utils/AbiUtils.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/utils/AbiUtils.java
+@@ -1,10 +1,11 @@
+ package top.niunaijun.blackbox.utils;
+ 
++import android.os.Build;
++
+ import java.io.File;
++import java.util.Arrays;
+ import java.util.Enumeration;
+-import java.util.HashMap;
+ import java.util.HashSet;
+-import java.util.Map;
+ import java.util.Set;
+ import java.util.zip.ZipEntry;
+ import java.util.zip.ZipFile;
+@@ -13,58 +14,26 @@ import top.niunaijun.blackbox.BlackBoxCore;
+ 
+ 
+ public class AbiUtils {
+-    private final Set<String> mLibs = new HashSet<>();
+-    private static final Map<File, AbiUtils> sAbiUtilsMap = new HashMap<>();
+-
+-    public static boolean isSupport(File apkFile) {
+-        AbiUtils abiUtils = sAbiUtilsMap.get(apkFile);
+-        if (abiUtils == null) {
+-            abiUtils = new AbiUtils(apkFile);
+-            sAbiUtilsMap.put(apkFile, abiUtils);
+-        }
+-        if (abiUtils.isEmptyAib()) {
+-            return true;
+-        }
+-
+-        if (BlackBoxCore.is64Bit()) {
+-            return abiUtils.is64Bit();
+-        } else {
+-            return abiUtils.is32Bit();
+-        }
+-    }
+ 
+-    public AbiUtils(File apkFile) {
+-        ZipFile zipFile = null;
+-        try {
+-            zipFile = new ZipFile(apkFile);
+-            Enumeration<? extends ZipEntry> entries = zipFile.entries();
+-            while (entries.hasMoreElements()) {
+-                ZipEntry zipEntry = entries.nextElement();
+-                String name = zipEntry.getName();
+-                if (name.startsWith("lib/arm64-v8a")) {
+-                    mLibs.add("arm64-v8a");
+-                } else if (name.startsWith("lib/armeabi")) {
+-                    mLibs.add("armeabi");
+-                } else if (name.startsWith("lib/armeabi-v7a")) {
+-                    mLibs.add("armeabi-v7a");
++    /**
++     * VGG: looks at every part of the app (native code usually comes in a split) and never remembers an answer: the
++     * import always uses the same file name, so the first APK's answer used to be applied to all the next ones.
++     */
++    public static boolean isSupport(File... apks) {
++        Set<String> found = new HashSet<>();
++        for (File apk : apks) {
++            try (ZipFile zip = new ZipFile(apk)) {
++                Enumeration<? extends ZipEntry> entries = zip.entries();
++                while (entries.hasMoreElements()) {
++                    String[] path = entries.nextElement().getName().split("/");
++                    if (path.length == 3 && path[0].equals("lib") && path[2].endsWith(".so")) found.add(path[1]);
+                 }
++            } catch (Exception e) {
++                Slog.w("AbiUtils", "VGG: could not read " + apk, e);
+             }
+-        } catch (Exception e) {
+-            e.printStackTrace();
+-        } finally {
+-            CloseUtils.close(zipFile);
+         }
+-    }
+-
+-    public boolean is64Bit() {
+-        return mLibs.contains("arm64-v8a");
+-    }
+-
+-    public boolean is32Bit() {
+-        return mLibs.contains("armeabi") || mLibs.contains("armeabi-v7a");
+-    }
+-
+-    public boolean isEmptyAib() {
+-        return mLibs.isEmpty();
++        if (found.isEmpty()) return true;
++        found.retainAll(Arrays.asList(BlackBoxCore.is64Bit() ? Build.SUPPORTED_64_BIT_ABIS : Build.SUPPORTED_32_BIT_ABIS));
++        return !found.isEmpty();
+     }
+ }
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/utils/CrashMonitor.java b/Bcore/src/main/java/top/niunaijun/blackbox/utils/CrashMonitor.java
 index e26b268..169c1d3 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/utils/CrashMonitor.java

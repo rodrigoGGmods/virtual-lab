@@ -158,6 +158,7 @@ final class VirtualSpace {
     static final class OriginalMissing extends Exception { }
 
     static void launch(String packageName) throws Exception {
+        ErrorReport.appOpening(BlackBoxCore.getContext(), packageName);
         // The store moves the APK on every update; the engine record must follow it before the app opens.
         int sync = service().syncWithSystem(packageName);
         if (sync == BPackageManagerService.SYNC_MISSING) throw new OriginalMissing();
@@ -169,5 +170,6 @@ final class VirtualSpace {
     static void remove(String packageName) throws Exception {
         service();
         BlackBoxCore.get().uninstallPackageAsUser(packageName, USER);
+        ErrorReport.appRemoved(BlackBoxCore.getContext(), packageName);
     }
 }
