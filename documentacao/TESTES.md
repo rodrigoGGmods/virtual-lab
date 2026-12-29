@@ -74,3 +74,14 @@
   - Não testado: GameGuardian, login, notificações e jogos reais com estas mudanças; Android 15 e 16; arm64. O trecho do relatório para tela travada (ANR) também não foi provocado.
   - `motor/testar_atualizacao.sh` repetido no Android 11 com estas mudanças: os 5 cenários passaram, com os dados mantidos.
   - CatalogChecks: PASSED 21 checks na maioria das vezes, com falha intermitente por tempo esgotado no carregador antigo do laboratório ("Aguardando o processo convidado"). A versão `23887b8` falha do mesmo jeito (1 em 8). Não envolve o espaço virtual; causa ainda não investigada.
+- **Junção que virou a 0.20.0, emulador Android 14 x86_64 com Play Store (28/12/2026):** código da 0.20.0 antes da troca do número da versão e do ajuste dos cartões da tela inicial.
+  - `RedactorTest`: 4 testes. `motor/testar_motor.sh`: `engine` e `crash` passaram, telas internas fechadas. `motor/testar_atualizacao.sh`: os 5 cenários passaram, com os dados mantidos. CatalogChecks: PASSED 25 checks.
+  - Play Services pelo cartão, com um app de laboratório que usa `play-services-base`: antes, `SERVICE_INVALID`; depois, `SUCCESS`, com as versões reais. Login do Google não testado.
+  - Serviço em primeiro plano: o app de laboratório ficou aberto por 60 s. Sem o patch também ficou, então isso não prova a correção.
+  - Não testado: GameGuardian e jogos reais.
+- **Virtual GG 0.20.0, build final, emulador Android 14 x86_64 (28/12/2026):**
+  - `testar_atualizacao.sh` (5 cenários), `testar_motor.sh` e `RedactorTest` passaram.
+  - 0.18.0 trocada pela 0.20.0 por cima: o app de laboratório continuou no espaço, com os dados, e abriu.
+  - Cartões: Play Services e segundo plano aparecem um de cada vez, e "Agora não" passa ao próximo. Tela conferida por captura em inglês, fonte 1,0 e 1,5.
+  - CatalogChecks: PASSED 25 checks em 5 de 7 execuções; 2 falhas por tempo esgotado no carregador antigo do laboratório, a intermitência já registrada acima.
+  - Celular Xiaomi arm64: instalou e a tela inicial abriu sem erro no registro. GameGuardian e jogos reais ainda não testados.

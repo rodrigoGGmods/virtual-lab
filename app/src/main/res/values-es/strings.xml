@@ -141,4 +141,16 @@
     <string name="background_dismiss_desc">Ahora no. Oculta este aviso y no lo vuelve a mostrar.</string>
     <string name="background_open_failed">No se pudo abrir esa pantalla. Busca Virtual GG en los ajustes de batería del teléfono.</string>
     <string name="err_sync_failed">El espacio virtual no pudo leer la versión actual de esta app en el teléfono.</string>
+
+    <string name="gms_card_title">Google Play Services</string>
+    <string name="gms_card_text">Algunos juegos solo abren con Google Play Services. Puedes instalarlo dentro del espacio.</string>
+    <string name="gms_install">Instalar en el espacio</string>
+    <string name="gms_install_desc">Instalar Google Play Services dentro del espacio virtual</string>
+    <string name="gms_dismiss_desc">Ahora no. Oculta este aviso hasta que agregues otra app.</string>
+    <string name="gms_dialog_title">¿Instalar Google Play Services?</string>
+    <string name="gms_dialog_message">Virtual GG copia Google Play Services de tu teléfono al espacio, para juegos que lo necesitan. Ocupa almacenamiento y memoria. El inicio de sesión de Google, las compras y Play Integrity pueden no funcionar dentro del espacio, y Virtual GG no evade el inicio de sesión ni las verificaciones de seguridad.</string>
+    <string name="gms_do_install">Instalar</string>
+    <string name="gms_installing">Instalando Google Play Services en el espacio…</string>
+    <string name="gms_done">Google Play Services instalado en el espacio.</string>
+    <string name="gms_failed">No se pudo instalar Google Play Services: %1$s</string>
 </resources>

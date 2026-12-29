@@ -142,4 +142,16 @@
     <string name="background_dismiss_desc">Not now. Hides this notice and doesn\'t show it again.</string>
     <string name="background_open_failed">Couldn\'t open that screen. Look for Virtual GG in the phone\'s battery settings.</string>
     <string name="err_sync_failed">The virtual space couldn\'t read this app\'s current version on the phone.</string>
+
+    <string name="gms_card_title">Google Play Services</string>
+    <string name="gms_card_text">Some games only open with Google Play Services. You can install it inside the space.</string>
+    <string name="gms_install">Install in the space</string>
+    <string name="gms_install_desc">Install Google Play Services inside the virtual space</string>
+    <string name="gms_dismiss_desc">Not now. Hides this notice until you add another app.</string>
+    <string name="gms_dialog_title">Install Google Play Services?</string>
+    <string name="gms_dialog_message">Virtual GG copies Google Play Services from your phone into the space, for games that need it. It uses storage and memory. Google sign-in, purchases and Play Integrity may not work inside the space, and Virtual GG does not bypass sign-in or security checks.</string>
+    <string name="gms_do_install">Install</string>
+    <string name="gms_installing">Installing Google Play Services in the space…</string>
+    <string name="gms_done">Google Play Services installed in the space.</string>
+    <string name="gms_failed">Couldn\'t install Google Play Services: %1$s</string>
 </resources>

@@ -55,12 +55,17 @@
   - Sem app de e-mail: diálogo com "Copiar relatório" e o endereço.
   - O desenvolvedor recebe em labslabs1299@gmail.com (endereço público, aprovado pelo usuário).
   - CatalogChecks: PASSED 25 checks.
-- Versão 0.19.0 (28/12/2026, ainda sem Release): estabilidade depois de um dia de uso.
+- Versão 0.19.0 (28/12/2026, sem Release; saiu na 0.20.0): estabilidade depois de um dia de uso.
   - Problema: o jogo adicionado pela lista aponta para o APK do Android, que muda de pasta a cada atualização. Na 0.18.0, se a atualização acontecia com o Virtual GG fechado, o jogo não abria mais; se o original sumia, o app saía do espaço. Reproduzido no emulador. Que seja esta a causa no celular do testador é uma inferência: ainda não há relatório dele.
   - Correção: segundo patch próprio, `motor/virtualgg_estabilidade.patch`, aplicado por `motor/preparar_motor.sh`. O registro não é apagado por falha, o caminho é conferido antes de abrir, a abertura tem limite de tempo e processos ou telas mortos são descartados. Detalhes em `motor/LEIAME.md`.
   - App: aviso de segundo plano na tela inicial, mensagem de original ausente e "Recent process exits" no relatório (Android 11 ou mais novo).
   - Segunda rodada (28/12/2026): internet real para o jogo, retornos (PendingIntent), tarefas agendadas no Android 14+, checagem de 32/64 bits, componentes internos fechados para outros apps, fim da Play Store inventada, relatório com o último app aberto e máscara reforçada. O módulo `motorfixture` é só para teste e não entra no APK.
-  - Decisão do usuário: não publicar para os outros usuários até testar em celular real. A 0.18.0 avisa quando há Release normal com número maior; pré-lançamento não avisa. Use só números na versão: um sufixo como `-beta1` faz `UpdateChecker.compare` lançar exceção.
+  - Decisão do usuário na época: não publicar para os outros usuários até testar em celular real (mudou na 0.20.0). A 0.18.0 avisa quando há Release normal com número maior; pré-lançamento não avisa. Use só números na versão: um sufixo como `-beta1` faz `UpdateChecker.compare` lançar exceção.
   - Direção do motor: manter o nosso fork por patches (Apache-2.0), sem reescrever do zero.
   - Pendente: celular real arm64, Android 14 a 16, GameGuardian e jogos reais nesta versão; revisão visual, TalkBack e fonte grande; revisão do hindi por falante nativo. Resultados em documentacao/TESTES.md.
   - O APK para atualizar uma instalação existente precisa da chave original em `local-signing`.
+- Versão 0.20.0 (28/12/2026): junta a 0.19.0 com duas mudanças feitas no computador do usuário.
+  - Cartão para instalar o Google Play Services do celular dentro do espaço (`VirtualSpace.installGms`), para jogos que precisam dele. Não contorna login, compras nem Play Integrity.
+  - `motor/proxyservice_foreground.patch`: `startForeground()` do `ProxyService` chega ao sistema real. Contra jogos fechados cerca de 30 s depois de iniciar um serviço (relatado no Real City). O defeito não se reproduziu no emulador; falta confirmar com o jogo.
+  - Decisão do usuário (28/12/2026): publicar a Release para os outros usuários também testarem, antes do teste com jogos reais. O texto da Release diz isso.
+  - A tag aponta para a branch `claude/estabilidade-0.19.0`; a `main` continua na 0.18.0.

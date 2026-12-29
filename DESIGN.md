@@ -617,3 +617,7 @@ O motor não acessa `UiTheme`; repetir os valores em XML.
 | `background_open_failed` | Não foi possível abrir essa tela. Procure Virtual GG nas configurações de bateria do celular. | Couldn't open that screen. Look for Virtual GG in the phone's battery settings. | No se pudo abrir esa pantalla. Busca Virtual GG en los ajustes de batería del teléfono. | वह स्क्रीन नहीं खुल सकी। फ़ोन की बैटरी सेटिंग में Virtual GG ढूँढें। |
 
 **Revisão por captura obrigatória**: abertura antes e depois de 15 s (retrato e paisagem), Toasts com nome longo, as duas mensagens da linha de estado e o cartão (com e sem Xiaomi), em 1,0 e 1,5, incluindo hindi. TalkBack: dica aos 15 s, linha de estado e botões do cartão. Conferir o rótulo “Início automático” no aparelho.
+
+### Cartão Google Play Services (0.20.0)
+
+Prioridade: fechamento, sobreposição pendente, atualização, Play Services, segundo plano. Os dois últimos nunca aparecem junto de outro pedido. O do Play Services aparece com motor pronto e livre, um app além do GameGuardian, suporte no celular e serviço ausente no espaço. Botões no padrão do cartão “segundo plano”; “Agora não” (`gms_dismiss_desc`) vale até adicionar outro app. Durante a instalação, o segundo plano continua oculto. Não citar jogos pelo nome sem teste registrado. Hindi a revisar por falante nativo.

@@ -13,6 +13,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.core.GmsCore;
 import top.niunaijun.blackbox.core.system.pm.BPackageManagerService;
 import top.niunaijun.blackbox.core.system.pm.IBPackageManagerService;
 import top.niunaijun.blackbox.entity.pm.InstallResult;
@@ -98,6 +99,8 @@ final class VirtualSpace {
         if (packages == null) return apps;
         PackageManager host = context.getPackageManager();
         for (PackageInfo info : packages) {
+            // Google Play Services and friends are infrastructure for guests, not user apps: keep them off the list.
+            if (isGoogleInfra(info.packageName)) continue;
             String label = info.packageName;
             ApplicationInfo app = info.applicationInfo;
             if (app != null) {
@@ -171,5 +174,32 @@ final class VirtualSpace {
         service();
         BlackBoxCore.get().uninstallPackageAsUser(packageName, USER);
         ErrorReport.appRemoved(BlackBoxCore.getContext(), packageName);
+    }
+
+    // --- Google Play Services inside the space, for guests that require it (e.g. Modern Combat) ---
+
+    private static boolean isGoogleInfra(String packageName) {
+        try { return GmsCore.isGoogleAppOrService(packageName); } catch (Throwable e) { return false; }
+    }
+
+    /** True when the phone has Google Play Services to mirror into the space. */
+    static boolean gmsSupported() {
+        try { return BlackBoxCore.get().isSupportGms(); } catch (Throwable e) { return false; }
+    }
+
+    /** True when Google Play Services is already present inside the space. */
+    static boolean gmsInstalled() {
+        try { return BlackBoxCore.get().isInstallGms(USER); } catch (Throwable e) { return false; }
+    }
+
+    /** Copies Google Play Services (and Play/GSF) from the phone into the space. Blocking. */
+    static void installGms() throws Exception {
+        IBPackageManagerService service = service();
+        check(BlackBoxCore.get().installGms(USER), GmsCore.GMS_PKG, service);
+    }
+
+    static void removeGms() throws Exception {
+        service();
+        BlackBoxCore.get().uninstallGms(USER);
     }
 }

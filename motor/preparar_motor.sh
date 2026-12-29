@@ -28,6 +28,9 @@ cd "$SRC"
 "${GIT[@]}" apply --whitespace=nowarn "$HERE/newblackbox_rme.patch"
 # Virtual GG: apps survive updates and service restarts; failed launches end instead of hanging. See LEIAME.md.
 "${GIT[@]}" apply --whitespace=nowarn "$HERE/virtualgg_estabilidade.patch"
+# Virtual GG: foreground-service fix so guest apps (e.g. Real City) are not killed ~30 s after a
+# service start: the proxy's startForeground() reaches the real system, on a channel that exists.
+"${GIT[@]}" apply --whitespace=nowarn "$HERE/proxyservice_foreground.patch"
 # The proxy screens, services and providers are only for our own UID. Exported, any app on the phone could make them open
 # private screens of the Virtual GG. Android itself (jobs, PendingIntents) reaches them without it.
 sed -i 's/android:exported="true"/android:exported="false"/' Bcore/src/main/AndroidManifest.xml
@@ -46,4 +49,4 @@ mkdir -p "$LIBS"
 cp Bcore/build/outputs/aar/Bcore-release.aar "$LIBS/motor-bcore.aar"
 cp black-reflection/build/libs/black-reflection.jar "$LIBS/motor-black-reflection.jar"
 ( cd "$LIBS" && sha256sum motor-bcore.aar motor-black-reflection.jar > motor.sha256 )
-echo "OK: $LIBS/motor-bcore.aar e motor-black-reflection.jar (commit $COMMIT + newblackbox_rme.patch + virtualgg_estabilidade.patch)"
+echo "OK: $LIBS/motor-bcore.aar e motor-black-reflection.jar (commit $COMMIT + newblackbox_rme.patch + virtualgg_estabilidade.patch + proxyservice_foreground.patch)"

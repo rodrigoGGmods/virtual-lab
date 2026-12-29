@@ -45,8 +45,8 @@ A interface segue o idioma do celular: inglês (também usado para idiomas não 
 4. Publique a Release. A tag precisa ser `v` + a `versionName`, e o anexo precisa ser um `.apk`:
 
    ```bash
-   cp app/build/outputs/apk/release/app-release.apk entregas/virtual-lab-X.Y.Z.apk
-   gh release create vX.Y.Z entregas/virtual-lab-X.Y.Z.apk --title "Virtual GG X.Y.Z" --notes "O que mudou"
+   cp app/build/outputs/apk/release/app-release.apk entregas/virtual-gg-X.Y.Z.apk
+   gh release create vX.Y.Z entregas/virtual-gg-X.Y.Z.apk --title "Virtual GG X.Y.Z" --notes "O que mudou"
    ```
 
 5. Quem tem uma versão anterior passa a ver o cartão "Nova versão disponível" ao abrir o app. Rascunhos e pré-lançamentos não geram aviso.

@@ -141,4 +141,16 @@
     <string name="background_dismiss_desc">अभी नहीं। यह सूचना छिप जाएगी और फिर नहीं दिखेगी।</string>
     <string name="background_open_failed">वह स्क्रीन नहीं खुल सकी। फ़ोन की बैटरी सेटिंग में Virtual GG ढूँढें।</string>
     <string name="err_sync_failed">वर्चुअल स्पेस फ़ोन में इस ऐप का मौजूदा वर्शन नहीं पढ़ सका।</string>
+
+    <string name="gms_card_title">Google Play Services</string>
+    <string name="gms_card_text">कुछ गेम सिर्फ़ Google Play Services के साथ खुलते हैं। आप इसे स्पेस के अंदर इंस्टॉल कर सकते हैं।</string>
+    <string name="gms_install">स्पेस में इंस्टॉल करें</string>
+    <string name="gms_install_desc">वर्चुअल स्पेस के अंदर Google Play Services इंस्टॉल करें</string>
+    <string name="gms_dismiss_desc">अभी नहीं। दूसरा ऐप जोड़ने तक यह सूचना छिपी रहेगी।</string>
+    <string name="gms_dialog_title">Google Play Services इंस्टॉल करें?</string>
+    <string name="gms_dialog_message">Virtual GG आपके फ़ोन से Google Play Services को स्पेस में कॉपी करता है, उन गेम के लिए जिन्हें इसकी ज़रूरत है। यह स्टोरेज और मेमोरी लेता है। Google साइन-इन, ख़रीदारी और Play Integrity स्पेस के अंदर शायद काम न करें, और Virtual GG साइन-इन या सुरक्षा जाँच को बायपास नहीं करता।</string>
+    <string name="gms_do_install">इंस्टॉल करें</string>
+    <string name="gms_installing">स्पेस में Google Play Services इंस्टॉल हो रहा है…</string>
+    <string name="gms_done">Google Play Services स्पेस में इंस्टॉल हो गया।</string>
+    <string name="gms_failed">Google Play Services इंस्टॉल नहीं हो सका: %1$s</string>
 </resources>

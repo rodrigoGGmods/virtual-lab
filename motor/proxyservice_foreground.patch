@@ -1,0 +1,104 @@
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/DaemonService.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/DaemonService.java
+index 4aac369..b994b31 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/DaemonService.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/DaemonService.java
+@@ -93,6 +93,18 @@ public class DaemonService extends Service {
+                 NotificationManager notificationManager = getSystemService(NotificationManager.class);
+                 if (notificationManager != null) {
+                     notificationManager.createNotificationChannel(channel);
++                    // Virtual GG: ProxyService runs inside hooked guest processes, where channel
++                    // creation is renamed per virtual app. Create its real channel here, in the
++                    // unhooked core process, so its startForeground() notification is valid.
++                    NotificationChannel proxyChannel = new NotificationChannel(
++                        "blackbox_proxy_service",
++                        "Virtual foreground services",
++                        NotificationManager.IMPORTANCE_LOW
++                    );
++                    proxyChannel.setShowBadge(false);
++                    proxyChannel.setSound(null, null);
++                    proxyChannel.enableVibration(false);
++                    notificationManager.createNotificationChannel(proxyChannel);
+                     Log.d(TAG, "Notification channel created successfully");
+                 }
+             }
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IActivityManagerProxy.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IActivityManagerProxy.java
+index 333c3e9..e921612 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IActivityManagerProxy.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IActivityManagerProxy.java
+@@ -794,6 +794,13 @@ public class IActivityManagerProxy extends ClassInvocationStub {
+             // guest token makes Android 14+ reject the promotion even though ProxyService was
+             // already promoted synchronously before guest dispatch. Keep the host's valid
+             // placeholder foreground notification and acknowledge the guest call locally.
++            // Virtual GG: the host's own ProxyService lives in this same hooked process. Its
++            // startForeground() must reach the real AMS, otherwise every startForegroundService()
++            // of the proxy times out and the guest app is killed (ANR / crash after ~30 s).
++            if (args != null && args.length > 0 && args[0] instanceof ComponentName
++                    && BlackBoxCore.getHostPkg().equals(((ComponentName) args[0]).getPackageName())) {
++                return method.invoke(who, args);
++            }
+             return null;
+         }
+     }
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyService.java b/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyService.java
+index 53e84b6..f17863b 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyService.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyService.java
+@@ -8,6 +8,7 @@ import android.content.pm.ServiceInfo;
+ import android.content.res.Configuration;
+ import android.os.Build;
+ import android.os.IBinder;
++import android.util.Log;
+ 
+ import androidx.annotation.Nullable;
+ import androidx.core.app.NotificationCompat;
+@@ -31,9 +32,7 @@ public class ProxyService extends Service {
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                 && intent != null
+                 && intent.getBooleanExtra(EXTRA_REQUIRE_FOREGROUND, false)) {
+-            try {
+-                showNotification();
+-            } catch (RuntimeException e) {
++            if (!startForegroundCompat()) {
+                 stopSelf(startId);
+                 return START_NOT_STICKY;
+             }
+@@ -72,7 +71,7 @@ public class ProxyService extends Service {
+         return false;
+     }
+ 
+-    private void showNotification() {
++    private boolean startForegroundCompat() {
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+             NotificationManager manager = getSystemService(NotificationManager.class);
+             if (manager != null) {
+@@ -95,11 +94,26 @@ public class ProxyService extends Service {
+                 .setPriority(NotificationCompat.PRIORITY_LOW);
+ 
+         int notificationId = 0x42420000 | (getClass().getName().hashCode() & 0xFFFF);
++        android.app.Notification notification = builder.build();
++        // RME/Virtual GG: on Android 14+ some builds reject a typed foreground start when the proxy
++        // service declares no foregroundServiceType; fall back to an untyped start so the
++        // startForegroundService() -> startForeground() contract is always honored. Without this the
++        // previous code did stopSelf() without startForeground() and the guest app died with an ANR.
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+-            startForeground(notificationId, builder.build(),
+-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+-        } else {
+-            startForeground(notificationId, builder.build());
++            try {
++                startForeground(notificationId, notification,
++                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
++                return true;
++            } catch (Throwable e) {
++                Log.w(TAG, "typed startForeground rejected, trying untyped: " + e);
++            }
++        }
++        try {
++            startForeground(notificationId, notification);
++            return true;
++        } catch (Throwable e) {
++            Log.e(TAG, "startForeground failed; stopping proxy service", e);
++            return false;
+         }
+     }
+ 
