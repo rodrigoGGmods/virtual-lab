@@ -50,6 +50,8 @@ O motor é código aberto e compilado aqui, então os defeitos dele são corrigi
 
 Para testar: `motor/testar_atualizacao.sh` e `motor/testar_motor.sh`.
 
+Na 0.21.0 entrou também: `BaseInstrumentationDelegate.execStartActivity` devolve o erro original do Android. Antes, `ActivityNotFoundException` e `SecurityException` chegavam ao app embrulhadas em `Exception: Oops!`, que ele não trata, e o app fechava. Acontecia, por exemplo, com um link da Play Store num espaço sem Play Store.
+
 ## O que `proxyservice_foreground.patch` muda (0.19.0)
 
 Aplicado depois de `virtualgg_estabilidade.patch`. O `startForeground()` do `ProxyService` chega ao sistema real, em um canal de notificação que existe, com nova tentativa sem tipo quando o Android recusa o tipo. O objetivo é evitar que jogos como o Real City sejam fechados cerca de 30 s depois de iniciar um serviço. No emulador Android 14 (28/12/2026) o defeito não se reproduziu com um app de laboratório: falta confirmar no celular, com o jogo.

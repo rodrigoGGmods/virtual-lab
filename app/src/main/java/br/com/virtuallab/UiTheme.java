@@ -29,11 +29,27 @@ final class UiTheme {
     static final int SUCCESS = Color.rgb(156, 230, 195);
     static final int WARNING = Color.rgb(239, 207, 148);
     static final int DANGER = Color.rgb(255, 177, 193);
+    /** Script editor only (DESIGN.md "Scripts, editor .lua e um aviso por vez"). */
+    static final int SYNTAX_KEYWORD = 0xFFFF8A8C, SYNTAX_GG = 0xFF7FD6E8, SYNTAX_STRING = 0xFF9CE6C3,
+        SYNTAX_NUMBER = 0xFFEFCF94, SYNTAX_COMMENT = 0xFFA3999B, SYNTAX_SELECTION = 0xFF4A2529;
     static final int PRIMARY = 1, SECONDARY = 2, QUIET_DANGER = 3, TAB = 4, QUIET = 5;
 
     private UiTheme() { }
     static int dp(Context context, int value) {
         return (int)(value * context.getResources().getDisplayMetrics().density + .5f);
+    }
+    /** Bars, background and insets (keyboard included) of a full screen. Call before setContentView. */
+    static void screen(android.app.Activity activity, View root) {
+        android.view.Window window = activity.getWindow();
+        window.setStatusBarColor(BACKGROUND); window.setNavigationBarColor(BACKGROUND); root.setBackgroundColor(BACKGROUND);
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false);
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+                    | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom); return insets;
+            });
+        } else root.setFitsSystemWindows(true);
     }
     static GradientDrawable shape(Context context, int fill, int radius, boolean border) {
         GradientDrawable result = new GradientDrawable();

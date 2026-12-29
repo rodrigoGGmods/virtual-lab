@@ -29,6 +29,11 @@ public final class ProbeActivity extends Activity {
         catch (Exception e) { android.util.Log.e("MotorProbe", "note", e); }
     }
 
+    private static String script(String storage) throws Exception {
+        File folder = new File(storage, "Scripts"); String[] names = folder.list(); File file = new File(folder, "vgg-check.lua");
+        if (names == null || !java.util.Arrays.asList(names).contains(file.getName())) return "missing";
+        try (java.io.FileInputStream in = new java.io.FileInputStream(file)) { byte[] data = new byte[64]; return new String(data, 0, in.read(data)); }
+    }
     private interface Check { String run() throws Exception; }
     private void check(String name, Check check) {
         try { note(this, name + "=" + check.run()); } catch (Throwable e) { note(this, name + "=ERROR " + e); }
@@ -43,6 +48,11 @@ public final class ProbeActivity extends Activity {
             ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback();
             manager.registerDefaultNetworkCallback(callback); manager.unregisterNetworkCallback(callback); return "ok";
         });
+        // Games open store links and catch this when there is no app for them.
+        check("no app", () -> { try { startActivity(new Intent("br.com.virtuallab.NOBODY")); return "opened"; }
+            catch (android.content.ActivityNotFoundException e) { return "caught"; } });
+        // GameGuardian looks for scripts by these paths.
+        check("script", () -> script("/sdcard") + " " + script(android.os.Environment.getExternalStorageDirectory().getPath()) + " " + script("/storage/emulated/0"));
         check("play", () -> { try { return "version " + getPackageManager().getPackageInfo("com.android.vending", 0).versionName; }
             catch (android.content.pm.PackageManager.NameNotFoundException e) { return "absent"; } });
         check("installer", () -> String.valueOf(getPackageManager().getInstallerPackageName(getPackageName())));

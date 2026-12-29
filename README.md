@@ -14,6 +14,10 @@ A última versão fica em [Releases](https://github.com/rodrigoGGmods/virtual-la
 
 O app avisa quando há versão nova: ao abrir, consulta a última Release pública no máximo a cada 6 horas, sem token e sem enviar dados do aparelho.
 
+## Scripts do GameGuardian
+
+Dentro do espaço, o GameGuardian não vê os arquivos do celular. Em **Scripts**, "Importar scripts" copia os `.lua` escolhidos para o espaço; no GameGuardian eles ficam em `/sdcard/Scripts`. Tocar em um script abre o editor, com cores, números de linha, desfazer, salvar e exportar. O original no celular não muda. Quem executa o script é o GameGuardian.
+
 ## Relatório de erro
 
 Quando algo falha, o app oferece "Enviar erro ao desenvolvedor": depois de um fechamento inesperado (cartão na tela inicial), junto de um erro na linha de estado, e sempre em Ferramentas > "Relatar um problema".
@@ -42,7 +46,7 @@ A interface segue o idioma do celular: inglês (também usado para idiomas não 
    ```
 
 3. Faça commit e push.
-4. Publique a Release. A tag precisa ser `v` + a `versionName`, e o anexo precisa ser um `.apk`:
+4. Publique a Release. A tag precisa ser `v` + a `versionName`, e o anexo precisa se chamar `virtual-gg-X.Y.Z.apk` (o aviso dentro do app depende dos dois):
 
    ```bash
    cp app/build/outputs/apk/release/app-release.apk entregas/virtual-gg-X.Y.Z.apk

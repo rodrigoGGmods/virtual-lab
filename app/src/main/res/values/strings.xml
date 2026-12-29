@@ -154,4 +154,85 @@
     <string name="gms_installing">Installing Google Play Services in the space…</string>
     <string name="gms_done">Google Play Services installed in the space.</string>
     <string name="gms_failed">Couldn\'t install Google Play Services: %1$s</string>
+
+    <!-- 0.21.0: scripts and editor -->
+    <string name="scripts">Scripts</string>
+    <string name="scripts_open_desc">GameGuardian scripts. Import, view and edit.</string>
+    <string name="back">Back</string>
+    <string name="scripts_import">Import scripts</string>
+    <string name="scripts_import_desc">Import .lua scripts from the phone. Opens the file picker.</string>
+    <string name="scripts_where_title">Where to find them in GameGuardian</string>
+    <string name="scripts_where_text">In GameGuardian, choose to run a script and look for the Scripts folder at this path:</string>
+    <string name="scripts_where_long">If a long path appears, it is the same folder. It ends in storage/emulated/0/Scripts.</string>
+    <string name="scripts_list_title">Your scripts</string>
+    <plurals name="scripts_count">
+        <item quantity="one">%d script</item>
+        <item quantity="other">%d scripts</item>
+    </plurals>
+    <string name="scripts_loading">Loading scripts…</string>
+    <string name="scripts_empty_title">No scripts imported</string>
+    <string name="scripts_empty_text">GameGuardian cannot see the phone\'s files from inside the virtual space. Import the .lua scripts to use them here. The originals do not change.</string>
+    <string name="scripts_importing">Importing %1$d of %2$d…</string>
+    <plurals name="scripts_imported">
+        <item quantity="one">%d script imported.</item>
+        <item quantity="other">%d scripts imported.</item>
+    </plurals>
+    <string name="scripts_reason">%1$s: %2$s</string>
+    <string name="scripts_reason_not_lua">not a .lua file.</string>
+    <string name="scripts_reason_too_big">over the 20 MB limit.</string>
+    <string name="scripts_reason_read">the file could not be read or saved.</string>
+    <string name="scripts_reason_space">the phone has no free space.</string>
+    <string name="scripts_folder_failed">Could not open the scripts folder.</string>
+    <plurals name="scripts_conflict_title">
+        <item quantity="one">A script with this name already exists</item>
+        <item quantity="other">%d scripts with these names already exist</item>
+    </plurals>
+    <plurals name="scripts_conflict_more">
+        <item quantity="one">and %d more</item>
+        <item quantity="other">and %d more</item>
+    </plurals>
+    <string name="scripts_conflict_message">%1$s\n\nReplacing deletes the version in the virtual space, with your changes.</string>
+    <string name="scripts_keep_both">Keep both</string>
+    <string name="scripts_replace">Replace</string>
+    <string name="scripts_skip">Skip duplicates</string>
+    <string name="scripts_compiled">Compiled</string>
+    <string name="scripts_item_desc">Open script %1$s, %2$s</string>
+    <string name="scripts_delete">Delete</string>
+    <string name="scripts_delete_desc">Delete script %1$s</string>
+    <string name="scripts_delete_title">Delete %1$s?</string>
+    <string name="scripts_delete_message">The script will be deleted from the virtual space, with the changes made here. The original file on the phone does not change.</string>
+    <string name="scripts_deleted">%1$s was deleted.</string>
+    <string name="scripts_delete_failed">Could not delete %1$s.</string>
+    <string name="scripts_binary_title">This script cannot be edited</string>
+    <string name="scripts_binary_text">The file is compiled or is not text, so there is no code to show. It stays in the Scripts folder for GameGuardian.</string>
+    <string name="scripts_large_title">Script too large for the editor</string>
+    <string name="scripts_large_text">The editor opens scripts up to 256 KB. The file stays in the Scripts folder for GameGuardian.</string>
+    <string name="editor_open_failed">Could not open %1$s.</string>
+    <string name="editor_edit">Edit</string>
+    <string name="editor_save">Save</string>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_wrap">Wrap lines</string>
+    <string name="editor_export">Export</string>
+    <string name="editor_export_desc">Export a copy of the script to the phone</string>
+    <string name="editor_code_desc">Code of script %1$s</string>
+    <string name="editor_reading">Read only</string>
+    <string name="editor_editing">Editing</string>
+    <string name="editor_unsaved">Unsaved changes</string>
+    <string name="editor_saving">Saving…</string>
+    <string name="editor_saved">Saved</string>
+    <string name="editor_no_highlight">No colors: very long lines</string>
+    <string name="editor_saved_hint">To use the change, run the script again in GameGuardian.</string>
+    <string name="editor_save_failed">Could not save. Your changes are still on this screen.</string>
+    <string name="editor_recovered">We recovered changes that had not been saved. Tap Save to keep them.</string>
+    <string name="editor_encoding">This file is not in UTF-8. It opens read only, so no characters are changed.</string>
+    <string name="editor_changed_title">The file changed outside the editor</string>
+    <string name="editor_changed_message">Another app changed or deleted this script after you opened it. Replace saves the version on this screen.</string>
+    <string name="editor_exit_title">Save changes?</string>
+    <string name="editor_exit_message">%1$s has changes that are not saved yet.</string>
+    <string name="editor_discard">Discard</string>
+    <string name="editor_keep">Keep editing</string>
+    <string name="editor_exported">Copy saved to the phone.</string>
+    <string name="editor_export_failed">Could not save the copy to the phone.</string>
+    <string name="gg_space_notice">GameGuardian may warn that this virtual space is not optimized. The warning is from GameGuardian, and Virtual GG cannot remove it. You can continue, but some features may not work.</string>
 </resources>

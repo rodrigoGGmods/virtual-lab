@@ -94,7 +94,11 @@ final class SpaceChecks {
     }
 
     private void engine(File root) throws Exception {
+        File script = new File(ScriptStore.folder(runner.getTargetContext()), "vgg-check.lua");
+        ScriptStore.write(script, "gg.alert(1)".getBytes());
         String got = probe(root);
+        //noinspection ResultOfMethodCallIgnored
+        script.delete();
         note(got.trim().replace("\n", "\n  "));
         android.net.ConnectivityManager net = (android.net.ConnectivityManager) runner.getTargetContext().getSystemService(Context.CONNECTIVITY_SERVICE);
         android.net.NetworkInfo info = net.getActiveNetworkInfo();
@@ -103,6 +107,8 @@ final class SpaceChecks {
             + " validated:" + (caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED));
         expect(got.contains(phone), "network state is the phone's: " + phone);
         expect(got.contains("callback=ok"), "network callback");
+        expect(got.contains("no app=caught"), "app can catch that nothing opens its link");
+        expect(got.contains("script=gg.alert(1) gg.alert(1) gg.alert(1)"), "imported script is found at /sdcard/Scripts");
         expect(got.contains("play=absent"), "no invented Play Store");
         expect(got.contains("installer=null"), "installer not claimed to be Google Play");
         expect(got.contains("broadcasts=distinct") && got.contains("received A") && !got.contains("received B"), "each PendingIntent keeps its action");

@@ -621,3 +621,233 @@ O motor não acessa `UiTheme`; repetir os valores em XML.
 ### Cartão Google Play Services (0.20.0)
 
 Prioridade: fechamento, sobreposição pendente, atualização, Play Services, segundo plano. Os dois últimos nunca aparecem junto de outro pedido. O do Play Services aparece com motor pronto e livre, um app além do GameGuardian, suporte no celular e serviço ausente no espaço. Botões no padrão do cartão “segundo plano”; “Agora não” (`gms_dismiss_desc`) vale até adicionar outro app. Durante a instalação, o segundo plano continua oculto. Não citar jogos pelo nome sem teste registrado. Hindi a revisar por falante nativo.
+
+### Scripts, editor .lua e um aviso por vez (0.21.0)
+
+Especificação do agente de design. Implementada na 0.21.0; capturas em 1,0 conferidas em retrato e paisagem, faltam as de 1,5 e com teclado. Na faixa de ferramentas do editor, os botões não têm fundo e os desligados usam LINE: o estilo desligado comum parecia mais forte que o ligado. Pedido do usuário: importar scripts `.lua` do celular para o espaço virtual, ler e editar dentro do app, explicar o aviso do GameGuardian sobre espaço “não optimizado” e mostrar um aviso por vez na tela inicial. O Virtual GG guarda e edita o arquivo; **quem executa o script é o GameGuardian**.
+
+#### 1. Entrada, volta e estrutura
+
+- **Tela inicial**: botão **Scripts** (SECONDARY, largura total), 8dp abaixo da linha Adicionar app / Arquivo APK; a linha passa a ter margem inferior 0 e o botão 14dp. Não depende da lista de apps e continua habilitado durante uma instalação.
+- **Duas Activities novas**, `ScriptsActivity` e `ScriptEditorActivity`, ambas `exported="false"`, no processo principal, com barras e fundo BACKGROUND. Não usar o `ScrollView` da MainActivity: o editor precisa da própria rolagem.
+- **Voltar**: botão **Voltar** (QUIET) no canto superior esquerdo e o Voltar do sistema fazem o mesmo. Editor → Scripts → tela inicial, com a posição da lista preservada.
+- Insets: `systemBars`, `displayCutout` e, nestas telas, também `ime`. Abaixo da API 30, `adjustResize`.
+- Girar a tela não pode interromper a importação nem perder texto, cursor, rolagem ou histórico de desfazer.
+
+#### 2. Tela Scripts
+
+Margem lateral 20dp. De cima para baixo, com cabeçalho fixo e o restante rolável:
+
+1. Linha com **Voltar** + título “Scripts” (20sp TEXT medium, título acessível, 8dp à esquerda).
+2. **Importar scripts** (PRIMARY, largura total, 12dp acima). É o único PRIMARY da tela.
+3. Linha de estado (14sp, 12dp acima, região viva POLITE, GONE quando vazia), com `ProgressBar` 24dp ACCENT à esquerda durante a importação.
+4. Cartão “Onde achar no GameGuardian” (SURFACE, raio 18, padding 16/14, 14dp acima): título 16sp TEXT medium; texto 14sp MUTED 6dp abaixo; caminho `/sdcard/Scripts` em 14sp TEXT monoespaçado, selecionável, 8dp abaixo; nota do caminho longo em 13sp MUTED, 6dp abaixo. Sempre visível, inclusive com a lista vazia.
+5. “Seus scripts” (20sp TEXT medium, título acessível, 18dp acima) + contagem 14sp MUTED, 4dp abaixo.
+6. Lista em ordem alfabética, sem diferenciar maiúsculas. Só arquivos `.lua` diretamente na pasta; não listar subpastas. Reler em `onResume`, porque o GameGuardian também pode gravar ali.
+
+**Cartão de script**: SURFACE, raio 18, padding 16/12/8/12, margem inferior 10dp, altura mínima 72dp. À esquerda (peso 1), nome 16sp TEXT medium, com quebra livre, e 4dp abaixo “{tamanho} · {data}” 13sp MUTED (`Formatter.formatShortFileSize` e `DateFormat` do sistema). À direita, **Excluir** (QUIET_DANGER, largura do conteúdo). O cartão inteiro, fora do Excluir, abre o script e tem o ripple padrão. Com fontScale > 1,25, Excluir desce para a linha de baixo, alinhado à esquerda.
+
+**Ações por script**: abrir (toque no cartão) e excluir. Exportar fica no editor. Renomear, duplicar, compartilhar e criar script novo ficam fora desta versão.
+
+**Excluir**: diálogo `scripts_delete_title`, positivo recolorido para DANGER, negativo Cancelar. Depois, estado `scripts_deleted` (SUCCESS). Falha: `scripts_delete_failed` (DANGER) e o cartão permanece.
+
+#### 3. Importação e estados
+
+- `ACTION_OPEN_DOCUMENT`, `CATEGORY_OPENABLE`, tipo `*/*`, `EXTRA_ALLOW_MULTIPLE` verdadeiro; tratar `getClipData()` e `getData()`. `.lua` não tem tipo MIME confiável: não filtrar no seletor, conferir a extensão (sem diferenciar maiúsculas) depois da escolha. Sem seletor: `file_picker_unavailable`, que já existe.
+- Cada arquivo é gravado em temporário e só depois recebe o nome final. Um erro não interrompe os demais. O original no celular não muda.
+
+| Situação | O que aparece |
+|---|---|
+| Carregando a lista | `ProgressBar` + `scripts_loading` (MUTED) |
+| Vazio | Cartão SURFACE raio 20, padding 20: `scripts_empty_title` 20sp + `scripts_empty_text` 14sp MUTED. Sem segundo botão de importar |
+| Seleção cancelada | Nada muda, nenhuma mensagem |
+| Importando | Botão desabilitado; `ProgressBar` + `scripts_importing` com a contagem real de arquivos, sem percentual |
+| Concluído | `scripts_imported` (SUCCESS), visível até a próxima ação; lista atualizada |
+| Parte ou todos falharam | A linha de sucesso, se houver, e abaixo uma linha 14sp DANGER por arquivo: “{nome}: {motivo}” |
+| Extensão diferente de `.lua` | Motivo `scripts_reason_not_lua` |
+| Maior que 20 MB | Motivo `scripts_reason_too_big`; conferir também durante a cópia, pois o tamanho informado pode faltar |
+| Leitura ou gravação falhou | Motivo `scripts_reason_read` ou `scripts_reason_space`, conforme a causa real |
+| Pasta indisponível | `scripts_folder_failed` (DANGER) + **Tentar novamente** (SECONDARY); Importar desabilitado |
+
+**Nome repetido**: se o conteúdo for idêntico, contar como importado, sem regravar. Se for diferente, um só diálogo para todos os repetidos, antes de gravar esses arquivos: título `scripts_conflict_title`; mensagem com os nomes (até 5 e “e mais N”). Positivo **Manter os dois** (ACCENT; grava `nome (2).lua`, próximo número livre), neutro **Substituir** (recolorido para DANGER) e negativo **Pular repetidos** (TEXT). Voltar ou toque fora = pular. Substituir nunca é o padrão. Dois arquivos com o mesmo nome na mesma seleção são numerados.
+
+**Script compilado ou binário** (começa com `1B 4C 75 61` ou contém byte `00`): importar normalmente, pois o GameGuardian pode aceitá-lo. No cartão, a segunda linha ganha “· Compilado”. Tocar abre um diálogo informativo (`scripts_binary_*`, botão Fechar), não o editor. Não tentar descompilar.
+
+**Texto maior que 256 KB**: importar normalmente; tocar abre o diálogo `scripts_large_*`. O limite evita travar o editor e deve ser medido em celular real antes de subir.
+
+#### 4. Editor
+
+**Abre em modo de leitura**, sem teclado e sem cursor: dá para rolar, selecionar e copiar sem mudar nada por engano. **Editar** libera a escrita e mostra o teclado. Depois disso o mesmo botão vira **Salvar**, desabilitado quando não há mudanças.
+
+**Retrato**
+1. Barra superior BACKGROUND, padding 8/4, altura mínima 56dp: **Voltar** (QUIET); nome (16sp TEXT medium, peso 1, até 2 linhas, corte no meio, nome completo na `contentDescription`; exceção à regra de não truncar) com o estado 13sp logo abaixo; **Editar** (SECONDARY) ou **Salvar** (PRIMARY).
+2. Faixa de ferramentas SURFACE, padding 4/0, em `HorizontalScrollView`, botões QUIET 14sp: **Desfazer** e **Refazer** (só ao editar, desabilitados quando não há o que fazer), **Quebrar linhas** e **Exportar**.
+3. Área de código com todo o espaço restante.
+
+**Paisagem**: barra e faixa viram uma linha só, na ordem Voltar, nome e estado, ferramentas (roláveis), Editar/Salvar; o nome fica com 1 linha. Com o teclado aberto, sobram pelo menos 3 linhas de código a 1,0; se faltar altura, ocultar a linha de estado, nunca Salvar. Usar `IME_FLAG_NO_EXTRACT_UI` e `IME_FLAG_NO_FULLSCREEN`.
+
+**Área de código**
+- Um único `EditText` próprio, que desenha a coluna de números; não sincronizar dois componentes. `Typeface.MONOSPACE`, 14sp, entrelinha 1,3, sem ligaduras, fundo BACKGROUND, padding 12dp à direita e 8dp em cima e embaixo.
+- Números: 12sp monoespaçado `#A3999B`, à direita da coluna, largura do maior número + 8dp de cada lado, separador de 1dp LINE. A coluna fica fixa na rolagem horizontal. Linha do cursor (só ao editar): fundo SURFACE e número em TEXT.
+- **Rolagem horizontal por padrão**, para preservar a indentação; **Quebrar linhas** alterna, usa `setSelected` (texto ACCENT quando ligado) e fica gravado como preferência. Com fontScale > 1,25, ligada por padrão. Na linha quebrada, o número aparece só no primeiro trecho.
+- Rolagem vertical e horizontal com inércia; o `EditText` padrão não tem. O cursor fica sempre visível acima do teclado.
+- `TYPE_CLASS_TEXT | TYPE_TEXT_FLAG_MULTI_LINE | TYPE_TEXT_FLAG_NO_SUGGESTIONS`: sem correção, maiúscula automática ou aspas curvas. Enter repete a indentação da linha anterior.
+- Desfazer/refazer: agrupar digitação contínua, guardar até 100 passos e restaurar o cursor. Aplicar cor não conta como edição.
+
+**Realce** (tokens novos `SYNTAX_*` em `UiTheme`, de uso exclusivo do editor; exceção à regra de não criar cores)
+
+| Token | Cor | Sobre o fundo `#0B0B0C` | Sobre a linha atual `#1C191A` | Sobre a seleção `#4A2529` |
+|---|---|---|---|---|
+| Texto comum, operadores (TEXT) | `#F6F1F1` | 17,59 | 15,60 | 11,82 |
+| `SYNTAX_KEYWORD`: `local`, `function`, `if`, `end`… | `#FF8A8C` | 8,68 | 7,70 | 5,84 |
+| `SYNTAX_GG`: `gg.` e o nome seguinte, em negrito | `#7FD6E8` | 11,89 | 10,54 | 7,99 |
+| `SYNTAX_STRING`: `"…"`, `'…'`, `[[…]]` | `#9CE6C3` | 13,60 | 12,07 | 9,14 |
+| `SYNTAX_NUMBER`: números, `true`, `false`, `nil` | `#EFCF94` | 13,14 | 11,65 | 8,83 |
+| `SYNTAX_COMMENT`: `--` e `--[[…]]`; números de linha | `#A3999B` | 7,11 | 6,31 | 4,78 |
+| `SYNTAX_SELECTION`: só fundo da seleção | `#4A2529` | – | – | – |
+
+- Todos passam de 4,5:1. Vale para qualquer nome depois de `gg.`, inclusive constantes; o realce não verifica se a função existe nem aponta erro.
+- `gg.` dentro de texto ou comentário não é realçado. Blocos longos com `=` (`[==[…]==]`) e aspas escapadas contam.
+- Analisar fora da thread de interface, 200 ms depois da última tecla, e colorir só o trecho visível com folga. Resultado de texto antigo é descartado. Se houver linha com mais de 2.000 caracteres, abrir sem realce e mostrar `editor_no_highlight` no estado.
+
+**Estados da linha sob o nome** (13sp, região viva POLITE, anunciar só quando mudar)
+
+| Quando | Texto e cor |
+|---|---|
+| Leitura | `editor_reading` MUTED |
+| Editando sem mudanças | `editor_editing` MUTED |
+| Com mudanças | `editor_unsaved` WARNING |
+| Salvando | `editor_saving` MUTED; Salvar desabilitado |
+| Salvo | `editor_saved` SUCCESS, até a próxima mudança |
+
+**Mensagens longas** aparecem em uma faixa SURFACE entre as ferramentas e o código, 14sp, padding 12dp, com **Fechar** (QUIET): `editor_saved_hint` (MUTED, só no primeiro salvamento de cada abertura), `editor_save_failed` (DANGER), `editor_recovered` (WARNING), `editor_encoding` (WARNING) e resultado da exportação. Uma por vez; erro tem prioridade.
+
+**Salvar**
+- Gravação atômica, sem perder o arquivo anterior em caso de falha; o texto continua no editor. Preservar fim de linha (`LF`/`CRLF`) e BOM.
+- Texto que não é UTF-8 válido abre só para leitura, lido como ISO-8859-1, com `editor_encoding` e sem **Editar**: regravar poderia trocar caracteres.
+- Se o arquivo mudou ou sumiu desde a abertura (o GameGuardian também pode gravar), perguntar com `editor_changed_*`: **Substituir** (DANGER) / **Cancelar**.
+
+**Sair com mudanças** (Voltar do app ou do sistema, já com o teclado fechado): diálogo `editor_exit_*` com positivo **Salvar**, neutro **Descartar** (DANGER) e negativo **Continuar editando**. Sai depois de salvar com sucesso; se falhar, permanece. Sem mudanças, sai direto.
+
+**App fechado pelo Android**: em `onStop` com mudanças, gravar rascunho em `getFilesDir()`, fora da pasta Scripts e nunca no `Bundle`. Ao reabrir o script, restaurar em edição com `editor_recovered`. Apagar ao salvar, descartar ou excluir o script. O arquivo real só muda quando a pessoa toca em Salvar.
+
+**Exportar**: `ACTION_CREATE_DOCUMENT` com o mesmo nome; grava uma cópia no celular. Desabilitado com mudanças não salvas. Existe porque a versão editada fica só dentro do Virtual GG. Não precisa de FileProvider.
+
+#### 5. Aviso “versão não optimizada” do GameGuardian
+
+Avaliação: vale uma explicação curta, porque a pessoa pode achar que o Virtual GG falhou. O diálogo é do GameGuardian; o app não pode removê-lo, fechá-lo nem prever quando aparece.
+
+- **Onde**: só no cartão do GameGuardian, na tela inicial, entre a identidade e os botões: `gg_space_notice` 13sp MUTED, 12dp acima. Não é cartão novo, não entra na fila do item 6 e não tem botão. **Abrir** continua PRIMARY.
+- Antes de publicar, confirmar no aparelho que o diálogo permite continuar. Se não permitir, retirar “Você pode continuar”.
+- Não usar WARNING/DANGER, não copiar a tela do GameGuardian, não indicar outro espaço virtual e não dizer “ignore”, “sem problema”, “otimizado” ou “será corrigido”.
+
+#### 6. Um aviso por vez na tela inicial
+
+Substitui a prioridade da 0.20.0 e a regra que permitia fechamento, sobreposição e atualização juntos. Um único lugar, depois do botão Scripts e antes de “No espaço virtual”; mostrar o primeiro da fila que estiver pendente:
+
+1. **Atualização**
+2. **Sobreposição** (GameGuardian no espaço e permissão ausente)
+3. **Fechamento inesperado**
+4. **Google Play Services**
+5. **Segundo plano**
+
+- **Por que atualização primeiro**: a sobreposição não tem “Agora não” e poderia escondê-la para sempre; uma versão nova também pode corrigir o fechamento. Ela não trava a fila: **Agora não** dispensa aquela versão e **Baixar no GitHub**, se o navegador abrir, cede a vez até a próxima abertura do app (depois disso volta ao topo, se a versão ainda for antiga).
+- Ao resolver ou dispensar um aviso, o próximo entra no mesmo lugar. Se a consulta de atualização terminar com outro cartão já visível, não trocar sob o dedo: ela assume no próximo `onResume`. Na abertura, ler primeiro a versão já guardada.
+- Falha de rede não pode apagar uma versão nova já conhecida. Hoje `UpdateChecker.newer` devolve `null` tanto para “sem novidade” quanto para falha, e `checkUpdate` grava vazio nos dois casos: separar os resultados.
+- A linha “Sobreposição permitida” deixa de ficar fixa: aparece na linha de estado (SUCCESS) só ao voltar com a permissão recém-dada.
+- A linha de estado, com seus erros e **Enviar erro ao desenvolvedor**, não é cartão e continua independente. Uma única função decide a fila e a visibilidade dos cinco cartões; nenhum cartão se mostra sozinho.
+- Não mostrar “1 de 3”, carrossel, contador ou selo de avisos pendentes.
+
+#### 7. Textos (fonte pt-BR)
+
+Traduzir para en, es e hi na mesma entrega, pelas regras e glossário existentes (hi *a revisar por falante nativo*). Acrescentar ao glossário: script = script / script / स्क्रिप्ट; pasta = folder / carpeta / फ़ोल्डर; salvar = save / guardar / सेव करें. Não traduzir `/sdcard/Scripts`, `.lua` nem o código. Reaproveitar `close`, `cancel`, `retry` e `file_picker_unavailable`.
+
+| Chave | pt-BR |
+|---|---|
+| `scripts` (botão e título) | Scripts |
+| `scripts_open_desc` (descrição do botão inicial) | Scripts do GameGuardian. Importar, ver e editar. |
+| `back` | Voltar |
+| `scripts_import` | Importar scripts |
+| `scripts_import_desc` (descrição) | Importar scripts .lua do celular. Abre o seletor de arquivos. |
+| `scripts_where_title` | Onde achar no GameGuardian |
+| `scripts_where_text` | No GameGuardian, escolha executar um script e procure a pasta Scripts neste caminho: |
+| `scripts_where_long` | Se aparecer um caminho longo, é a mesma pasta. Ele termina em storage/emulated/0/Scripts. |
+| `scripts_list_title` | Seus scripts |
+| `scripts_count` (plural) | %d script / %d scripts |
+| `scripts_loading` | Carregando scripts… |
+| `scripts_empty_title` | Nenhum script importado |
+| `scripts_empty_text` | O GameGuardian não vê os arquivos do celular de dentro do espaço virtual. Importe os scripts .lua para usá-los aqui. Os originais não mudam. |
+| `scripts_importing` | Importando %1$d de %2$d… |
+| `scripts_imported` (plural) | %d script importado. / %d scripts importados. |
+| `scripts_reason` | %1$s: %2$s |
+| `scripts_reason_not_lua` | não é um arquivo .lua. |
+| `scripts_reason_too_big` | passa do limite de 20 MB. |
+| `scripts_reason_read` | não foi possível ler ou gravar o arquivo. |
+| `scripts_reason_space` | não há espaço livre no celular. |
+| `scripts_folder_failed` | Não foi possível abrir a pasta de scripts. |
+| `scripts_conflict_title` (plural) | Já existe um script com este nome / Já existem %d scripts com estes nomes |
+| `scripts_conflict_more` (plural) | e mais %d / e mais %d |
+| `scripts_conflict_message` | %1$s\n\nSubstituir apaga a versão que está no espaço virtual, com as suas mudanças. |
+| `scripts_keep_both` | Manter os dois |
+| `scripts_replace` | Substituir |
+| `scripts_skip` | Pular repetidos |
+| `scripts_compiled` | Compilado |
+| `scripts_item_desc` (descrição) | Abrir o script %1$s, %2$s |
+| `scripts_delete` | Excluir |
+| `scripts_delete_desc` (descrição) | Excluir o script %1$s |
+| `scripts_delete_title` | Excluir %1$s? |
+| `scripts_delete_message` | O script será apagado do espaço virtual, com as mudanças feitas aqui. O arquivo original no celular não muda. |
+| `scripts_deleted` | %1$s foi excluído. |
+| `scripts_delete_failed` | Não foi possível excluir %1$s. |
+| `scripts_binary_title` | Este script não pode ser editado |
+| `scripts_binary_text` | O arquivo está compilado ou não é texto, então não há código para mostrar. Ele continua na pasta Scripts para o GameGuardian. |
+| `scripts_large_title` | Script grande demais para o editor |
+| `scripts_large_text` | O editor abre scripts de até 256 KB. O arquivo continua na pasta Scripts para o GameGuardian. |
+| `editor_open_failed` (linha de estado de Scripts, DANGER) | Não foi possível abrir %1$s. |
+| `editor_edit` / `editor_save` | Editar / Salvar |
+| `editor_undo` / `editor_redo` | Desfazer / Refazer |
+| `editor_wrap` / `editor_export` | Quebrar linhas / Exportar |
+| `editor_export_desc` (descrição) | Exportar uma cópia do script para o celular |
+| `editor_code_desc` (nome acessível do campo) | Código do script %1$s |
+| `editor_reading` | Somente leitura |
+| `editor_editing` | Editando |
+| `editor_unsaved` | Alterações não salvas |
+| `editor_saving` | Salvando… |
+| `editor_saved` | Salvo |
+| `editor_no_highlight` | Sem cores: linhas muito longas |
+| `editor_saved_hint` | Para usar a mudança, execute o script de novo no GameGuardian. |
+| `editor_save_failed` | Não foi possível salvar. Suas mudanças continuam nesta tela. |
+| `editor_recovered` | Recuperamos mudanças que não tinham sido salvas. Toque em Salvar para manter. |
+| `editor_encoding` | Este arquivo não está em UTF-8. Ele abre só para leitura, para não trocar caracteres. |
+| `editor_changed_title` | O arquivo mudou fora do editor |
+| `editor_changed_message` | Outro app alterou ou apagou este script depois que você o abriu. Substituir grava a versão que está nesta tela. |
+| `editor_exit_title` | Salvar as alterações? |
+| `editor_exit_message` | %1$s tem mudanças que ainda não foram salvas. |
+| `editor_discard` / `editor_keep` | Descartar / Continuar editando |
+| `editor_exported` | Cópia salva no celular. |
+| `editor_export_failed` | Não foi possível salvar a cópia no celular. |
+| `gg_space_notice` | O GameGuardian pode avisar que este espaço virtual não é otimizado. O aviso é do GameGuardian, e o Virtual GG não pode removê-lo. Você pode continuar, mas algumas funções podem não funcionar. |
+
+Conferir no GameGuardian em português o nome real do comando antes de colocá-lo entre aspas em `scripts_where_text`.
+
+#### 8. TalkBack e fonte grande
+
+- Cada cartão de script tem dois focos: o cartão (papel de botão, `scripts_item_desc` com nome e metadados) e **Excluir**. Os textos internos não são focos separados.
+- Ao excluir, mover o foco para o próximo script ou para “Seus scripts”. Ao abrir o editor, foco inicial no nome, não no código.
+- Editor: campo com `editor_code_desc`; os números de linha são desenhados e não são lidos. As cores são só apoio e não são anunciadas. **Quebrar linhas** informa ligado/desligado; no modo de leitura o campo não é anunciado como editável.
+- Código em sp, acompanhando a fonte do sistema, sem limite. Com fontScale > 1,25 em retrato, a barra superior vira duas linhas: Voltar e Editar/Salvar em cima, nome e estado abaixo. As ferramentas continuam em rolagem horizontal, uma linha por botão.
+- Alvos de 52dp. Atalhos com teclado físico: Ctrl+S, Ctrl+Z e Ctrl+Shift+Z.
+
+#### 9. O que NÃO fazer
+
+- Não pôr botão **Executar**, não simular a API `gg` e não dizer que o script funciona, é seguro ou é compatível.
+- Não pedir permissão de armazenamento, não varrer o celular e não sincronizar com o original: importar é copiar.
+- Não baixar scripts, oferecer catálogo, exemplos prontos ou links.
+- Não descompilar, desofuscar ou decifrar scripts.
+- Não salvar automaticamente no arquivo real, não formatar ao salvar e não mostrar erro de sintaxe.
+- Não incluir nesta versão autocompletar, busca, abas, minimapa, temas, tamanho de fonte próprio ou barra de símbolos.
+- Não usar WebView nem biblioteca de editor; não usar as cores `SYNTAX_*` fora do código.
+- Não incluir nomes nem conteúdo de scripts no relatório de erro ou no logcat.
+- Não criar notificação, aba ou selo “novo” para Scripts.
+
+**Revisão obrigatória antes de aprovar**: capturas em 1,0 e 1,5 de Scripts vazio, com lista, importando, com falha parcial e repetidos; editor em leitura e edição, retrato e paisagem, com e sem teclado, com e sem quebra; diálogo de saída; tela inicial com cada aviso e com todos pendentes. Testar arquivo de 256 KB em celular real, CRLF, ISO-8859-1, compilado, giro durante a importação, app encerrado com mudanças pendentes e o GameGuardian achando e executando o script editado em `/sdcard/Scripts`. TalkBack em todo o fluxo.

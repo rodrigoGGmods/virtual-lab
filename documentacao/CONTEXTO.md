@@ -69,3 +69,9 @@
   - `motor/proxyservice_foreground.patch`: `startForeground()` do `ProxyService` chega ao sistema real. Contra jogos fechados cerca de 30 s depois de iniciar um serviço (relatado no Real City). O defeito não se reproduziu no emulador; falta confirmar com o jogo.
   - Decisão do usuário (28/12/2026): publicar a Release para os outros usuários também testarem, antes do teste com jogos reais. O texto da Release diz isso.
   - A tag aponta para a branch `claude/estabilidade-0.19.0`; a `main` continua na 0.18.0.
+- Versão 0.21.0 (29/12/2026, sem Release): scripts do GameGuardian, a pedido do usuário.
+  - Causa do pedido: o motor troca `/sdcard` de todo app do espaço por `Android/data/br.com.virtuallab/files/blackbox/storage/emulated/0`, então o GG não vê os arquivos do celular. `ScriptsActivity` copia os `.lua` escolhidos para a pasta `Scripts` dali, que o GG vê como `/sdcard/Scripts` (`ScriptStore`).
+  - `ScriptEditorActivity` e `CodeEditor`: leitura e edição com cores de Lua (`LuaHighlighter`), sem biblioteca externa. Até 256 KB; compilado não abre. Rascunho em `files/script-drafts`.
+  - Tela inicial com um aviso por vez: `VirtualSpacePanel.renderCards` é o único lugar que mostra ou esconde cartões. Ordem em DESIGN.md.
+  - `UpdateChecker.latest`: falha de rede não apaga a versão conhecida e tenta de novo em 10 minutos. Se a API do GitHub recusar (60 consultas por hora por endereço, dividido entre muita gente no 4G), usa o redirecionamento do site. **Esse caminho exige tag `vX.Y.Z` e APK `virtual-gg-X.Y.Z.apk`**. Sufixo na versão não derruba mais o app.
+  - Aviso do GG "versão não optimizada do espaço virtual": vem do próprio GG, e o usuário continuou usando a ferramenta depois dele. A condição que o dispara não foi investigada; falta analisar o APK do GG no computador do usuário. Não falsificar pacote nem assinatura de outro espaço. O cartão do GG explica o aviso.

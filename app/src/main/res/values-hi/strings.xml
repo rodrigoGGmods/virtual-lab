@@ -153,4 +153,85 @@
     <string name="gms_installing">स्पेस में Google Play Services इंस्टॉल हो रहा है…</string>
     <string name="gms_done">Google Play Services स्पेस में इंस्टॉल हो गया।</string>
     <string name="gms_failed">Google Play Services इंस्टॉल नहीं हो सका: %1$s</string>
+
+    <!-- 0.21.0: scripts and editor -->
+    <string name="scripts">स्क्रिप्ट</string>
+    <string name="scripts_open_desc">GameGuardian की स्क्रिप्ट। इंपोर्ट करें, देखें और बदलें।</string>
+    <string name="back">वापस</string>
+    <string name="scripts_import">स्क्रिप्ट इंपोर्ट करें</string>
+    <string name="scripts_import_desc">फ़ोन से .lua स्क्रिप्ट इंपोर्ट करें। फ़ाइल चुनने की स्क्रीन खुलती है।</string>
+    <string name="scripts_where_title">GameGuardian में कहाँ मिलेंगी</string>
+    <string name="scripts_where_text">GameGuardian में स्क्रिप्ट चलाना चुनें और इस पाथ पर Scripts फ़ोल्डर खोजें:</string>
+    <string name="scripts_where_long">अगर लंबा पाथ दिखे, तो वह यही फ़ोल्डर है। उसके आख़िर में storage/emulated/0/Scripts होता है।</string>
+    <string name="scripts_list_title">आपकी स्क्रिप्ट</string>
+    <plurals name="scripts_count">
+        <item quantity="one">%d स्क्रिप्ट</item>
+        <item quantity="other">%d स्क्रिप्ट</item>
+    </plurals>
+    <string name="scripts_loading">स्क्रिप्ट लोड हो रही हैं…</string>
+    <string name="scripts_empty_title">कोई स्क्रिप्ट इंपोर्ट नहीं हुई</string>
+    <string name="scripts_empty_text">वर्चुअल स्पेस के अंदर से GameGuardian फ़ोन की फ़ाइलें नहीं देख सकता। यहाँ इस्तेमाल करने के लिए .lua स्क्रिप्ट इंपोर्ट करें। मूल फ़ाइलें नहीं बदलतीं।</string>
+    <string name="scripts_importing">%2$d में से %1$d इंपोर्ट हो रही है…</string>
+    <plurals name="scripts_imported">
+        <item quantity="one">%d स्क्रिप्ट इंपोर्ट हुई।</item>
+        <item quantity="other">%d स्क्रिप्ट इंपोर्ट हुईं।</item>
+    </plurals>
+    <string name="scripts_reason">%1$s: %2$s</string>
+    <string name="scripts_reason_not_lua">यह .lua फ़ाइल नहीं है।</string>
+    <string name="scripts_reason_too_big">20 MB की सीमा से बड़ी है।</string>
+    <string name="scripts_reason_read">फ़ाइल पढ़ी या सेव नहीं की जा सकी।</string>
+    <string name="scripts_reason_space">फ़ोन में खाली जगह नहीं है।</string>
+    <string name="scripts_folder_failed">स्क्रिप्ट का फ़ोल्डर नहीं खुल सका।</string>
+    <plurals name="scripts_conflict_title">
+        <item quantity="one">इस नाम की स्क्रिप्ट पहले से है</item>
+        <item quantity="other">इन नामों की %d स्क्रिप्ट पहले से हैं</item>
+    </plurals>
+    <plurals name="scripts_conflict_more">
+        <item quantity="one">और %d</item>
+        <item quantity="other">और %d</item>
+    </plurals>
+    <string name="scripts_conflict_message">%1$s\n\nबदलने पर वर्चुअल स्पेस वाला वर्शन आपके बदलावों के साथ मिट जाएगा।</string>
+    <string name="scripts_keep_both">दोनों रखें</string>
+    <string name="scripts_replace">बदलें</string>
+    <string name="scripts_skip">दोहराई गई छोड़ें</string>
+    <string name="scripts_compiled">कंपाइल की हुई</string>
+    <string name="scripts_item_desc">स्क्रिप्ट %1$s खोलें, %2$s</string>
+    <string name="scripts_delete">मिटाएँ</string>
+    <string name="scripts_delete_desc">स्क्रिप्ट %1$s मिटाएँ</string>
+    <string name="scripts_delete_title">%1$s मिटाएँ?</string>
+    <string name="scripts_delete_message">स्क्रिप्ट यहाँ किए बदलावों के साथ वर्चुअल स्पेस से मिट जाएगी। फ़ोन की मूल फ़ाइल नहीं बदलती।</string>
+    <string name="scripts_deleted">%1$s मिटा दी गई।</string>
+    <string name="scripts_delete_failed">%1$s मिटाई नहीं जा सकी।</string>
+    <string name="scripts_binary_title">यह स्क्रिप्ट बदली नहीं जा सकती</string>
+    <string name="scripts_binary_text">फ़ाइल कंपाइल की हुई है या टेक्स्ट नहीं है, इसलिए दिखाने को कोड नहीं है। यह GameGuardian के लिए Scripts फ़ोल्डर में बनी रहती है।</string>
+    <string name="scripts_large_title">स्क्रिप्ट एडिटर के लिए बहुत बड़ी है</string>
+    <string name="scripts_large_text">एडिटर 256 KB तक की स्क्रिप्ट खोलता है। फ़ाइल GameGuardian के लिए Scripts फ़ोल्डर में बनी रहती है।</string>
+    <string name="editor_open_failed">%1$s नहीं खुल सकी।</string>
+    <string name="editor_edit">बदलें</string>
+    <string name="editor_save">सेव करें</string>
+    <string name="editor_undo">पहले जैसा करें</string>
+    <string name="editor_redo">फिर से करें</string>
+    <string name="editor_wrap">लाइनें मोड़ें</string>
+    <string name="editor_export">एक्सपोर्ट करें</string>
+    <string name="editor_export_desc">स्क्रिप्ट की कॉपी फ़ोन में एक्सपोर्ट करें</string>
+    <string name="editor_code_desc">स्क्रिप्ट %1$s का कोड</string>
+    <string name="editor_reading">सिर्फ़ पढ़ने के लिए</string>
+    <string name="editor_editing">बदलाव जारी</string>
+    <string name="editor_unsaved">बदलाव सेव नहीं हुए</string>
+    <string name="editor_saving">सेव हो रहा है…</string>
+    <string name="editor_saved">सेव हो गया</string>
+    <string name="editor_no_highlight">रंग नहीं: लाइनें बहुत लंबी हैं</string>
+    <string name="editor_saved_hint">बदलाव इस्तेमाल करने के लिए GameGuardian में स्क्रिप्ट फिर से चलाएँ।</string>
+    <string name="editor_save_failed">सेव नहीं हो सका। आपके बदलाव इस स्क्रीन पर बने हुए हैं।</string>
+    <string name="editor_recovered">जो बदलाव सेव नहीं हुए थे, वे वापस मिल गए। रखने के लिए सेव करें पर टैप करें।</string>
+    <string name="editor_encoding">यह फ़ाइल UTF-8 में नहीं है। अक्षर न बदलें, इसलिए यह सिर्फ़ पढ़ने के लिए खुलती है।</string>
+    <string name="editor_changed_title">फ़ाइल एडिटर के बाहर बदली है</string>
+    <string name="editor_changed_message">आपके खोलने के बाद किसी और ऐप ने यह स्क्रिप्ट बदली या मिटाई। बदलें चुनने पर इस स्क्रीन वाला वर्शन सेव होगा।</string>
+    <string name="editor_exit_title">बदलाव सेव करें?</string>
+    <string name="editor_exit_message">%1$s में ऐसे बदलाव हैं जो अभी सेव नहीं हुए।</string>
+    <string name="editor_discard">हटा दें</string>
+    <string name="editor_keep">बदलना जारी रखें</string>
+    <string name="editor_exported">कॉपी फ़ोन में सेव हो गई।</string>
+    <string name="editor_export_failed">कॉपी फ़ोन में सेव नहीं हो सकी।</string>
+    <string name="gg_space_notice">GameGuardian चेतावनी दे सकता है कि यह वर्चुअल स्पेस ऑप्टिमाइज़ नहीं है। यह चेतावनी GameGuardian की है और Virtual GG इसे हटा नहीं सकता। आप आगे बढ़ सकते हैं, पर कुछ सुविधाएँ शायद काम न करें।</string>
 </resources>

@@ -89,14 +89,18 @@ final class VirtualSpacePanel extends LinearLayout {
         LinearLayout.LayoutParams second = stack ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1);
         if (stack) second.topMargin = dp(8); else second.leftMargin = dp(8);
         actions.addView(add, first); actions.addView(file, second);
-        addView(actions, margins(-1, 14, 14));
+        addView(actions, margins(-1, 14, 0));
+        Button scripts = new Button(activity); scripts.setText(R.string.scripts); UiTheme.button(scripts, UiTheme.SECONDARY);
+        scripts.setContentDescription(G(R.string.scripts_open_desc));
+        scripts.setOnClickListener(v -> activity.startActivity(new Intent(activity, ScriptsActivity.class)));
+        addView(scripts, margins(-1, 8, 14));
 
-        crashCard = card(this); crashCard.setVisibility(GONE);
-        showCrash();
-        gmsCard = card(this); gmsCard.setVisibility(GONE);
-        overlayCard = card(this); overlayCard.setVisibility(GONE);
-        updateCard = card(this); updateCard.setVisibility(GONE);
-        backgroundCard = card(this); backgroundCard.setVisibility(GONE);
+        // One notice at a time, always in the same place: renderCards() decides which.
+        crashCard = card(this); gmsCard = card(this); overlayCard = card(this); updateCard = card(this); backgroundCard = card(this);
+        crash = ErrorReport.pendingCrash(activity);
+        android.content.SharedPreferences known = updatePrefs();
+        offerUpdate(known.getString("version", ""), known.getString("page", ""));
+        renderCards(true);
 
         label(this, G(R.string.vs_list_title), 20, UiTheme.TEXT, true).setPadding(0, dp(10), 0, dp(4));
         count = label(this, "", 14, UiTheme.MUTED, false); count.setPadding(0, 0, 0, dp(12));
@@ -125,7 +129,6 @@ final class VirtualSpacePanel extends LinearLayout {
             catch (ActivityNotFoundException error) { supportFailed.setVisibility(VISIBLE); }
         });
         refresh();
-        checkUpdate();
         reports.execute(() -> ErrorReport.removeOldLogCopies(activity.getApplicationContext()));
     }
 
@@ -134,28 +137,72 @@ final class VirtualSpacePanel extends LinearLayout {
 
     private String G(int id, Object... args) { return activity.getString(id, args); }
 
-    /** At most every 6 h; silent on any failure. Runs apart from the engine worker. */
+    private static final long UPDATE_RETRY_MS = 10L * 60 * 1000;
+    private boolean checkingUpdate;
+    /** Newer release waiting for an answer, and whether its download page was already opened since the app started. */
+    private UpdateChecker.Release update;
+    private static boolean updateOpened;
+
+    private android.content.SharedPreferences updatePrefs() { return activity.getSharedPreferences("updates", 0); }
+
+    /** Every 6 h, or 10 minutes after a failed try; a failure keeps the version already known. Silent. Runs apart from the engine worker. */
     private void checkUpdate() {
-        android.content.SharedPreferences prefs = activity.getSharedPreferences("updates", 0);
+        android.content.SharedPreferences prefs = updatePrefs(); long now = System.currentTimeMillis();
+        long checked = prefs.getLong("checked", 0), tried = prefs.getLong("tried", 0);
+        if (checkingUpdate || now >= checked && now - checked < UPDATE_INTERVAL_MS || now >= tried && now - tried < UPDATE_RETRY_MS) return;
+        checkingUpdate = true;
         updates.execute(() -> {
-            long now = System.currentTimeMillis();
-            String version = prefs.getString("version", ""), page = prefs.getString("page", "");
-            if (now - prefs.getLong("checked", 0) >= UPDATE_INTERVAL_MS || now < prefs.getLong("checked", 0)) {
-                UpdateChecker.Release release = UpdateChecker.newer(activity.getApplicationContext());
-                version = release == null ? "" : release.version; page = release == null ? "" : release.page;
-                prefs.edit().putLong("checked", now).putString("version", version).putString("page", page).apply();
-            }
-            String installed = UpdateChecker.installedVersion(activity);
-            String dismissed = prefs.getString("dismissed", "");
-            if (version.isEmpty() || UpdateChecker.compare(version, installed) <= 0) return;
-            if (!dismissed.isEmpty() && UpdateChecker.compare(version, dismissed) <= 0) return;
-            final String newer = version, link = page.isEmpty() ? UpdateChecker.RELEASES_PAGE : page;
-            ui(() -> showUpdate(newer, installed, link, prefs));
+            UpdateChecker.Release latest = UpdateChecker.latest();
+            if (latest == null) prefs.edit().putLong("tried", now).apply();
+            else prefs.edit().putLong("checked", now).remove("tried").putString("version", latest.version).putString("page", latest.page).apply();
+            ui(() -> { checkingUpdate = false; if (latest != null) { offerUpdate(latest.version, latest.page); renderCards(false); } });
         });
     }
 
-    private void showUpdate(String newer, String installed, String link, android.content.SharedPreferences prefs) {
-        updateCard.removeAllViews();
+    private void offerUpdate(String version, String page) {
+        String dismissed = updatePrefs().getString("dismissed", "");
+        boolean offer = !version.isEmpty() && UpdateChecker.compare(version, UpdateChecker.installedVersion(activity)) > 0
+            && (dismissed.isEmpty() || UpdateChecker.compare(version, dismissed) > 0);
+        update = offer ? new UpdateChecker.Release(version, page.isEmpty() ? UpdateChecker.RELEASES_PAGE : page) : null;
+    }
+
+    private static final int NONE = 0, UPDATE = 1, OVERLAY = 2, CRASH = 3, GMS = 4, BACKGROUND = 5;
+    private int shownCard = NONE;
+    private String crash;
+
+    private boolean pending(int card) {
+        switch (card) {
+            case UPDATE: return update != null && !updateOpened;
+            case OVERLAY: return ready && ggInside() && !Settings.canDrawOverlays(activity);
+            case CRASH: return crash != null;
+            case GMS: return gmsPending();
+            case BACKGROUND: return backgroundPending();
+            default: return false;
+        }
+    }
+
+    /**
+     * The only place that shows or hides a card. A visible one that still waits for an answer is not replaced
+     * under the person's finger; the order is applied again when they come back to the screen.
+     */
+    private void renderCards(boolean reorder) {
+        if (busy && ready) return;
+        int next = NONE;
+        if (!reorder && pending(shownCard)) next = shownCard;
+        else for (int card = UPDATE; card <= BACKGROUND && next == NONE; card++) if (pending(card)) next = card;
+        LinearLayout[] cards = {null, updateCard, overlayCard, crashCard, gmsCard, backgroundCard};
+        for (int card = UPDATE; card <= BACKGROUND; card++) if (card != next) cards[card].setVisibility(GONE);
+        if (next != NONE && (next != shownCard || cards[next].getVisibility() != VISIBLE || next == UPDATE && !update.version.equals(shownUpdate))) {
+            cards[next].removeAllViews();
+            if (next == UPDATE) showUpdate(); else if (next == OVERLAY) showOverlay(); else if (next == CRASH) showCrash(); else if (next == GMS) showGms(); else showBackground();
+            cards[next].setVisibility(VISIBLE);
+        }
+        shownCard = next;
+    }
+    private String shownUpdate;
+
+    private void showUpdate() {
+        String newer = update.version, installed = UpdateChecker.installedVersion(activity), link = update.page; shownUpdate = newer;
         label(updateCard, G(R.string.update_label), 13, UiTheme.MUTED, false);
         label(updateCard, G(R.string.update_title), 16, UiTheme.TEXT, true).setPadding(0, dp(2), 0, 0);
         label(updateCard, G(R.string.update_text, newer, installed), 14, UiTheme.MUTED, false).setPadding(0, dp(6), 0, 0);
@@ -175,26 +222,24 @@ final class VirtualSpacePanel extends LinearLayout {
         TextView failed = label(updateCard, G(R.string.update_browser_failed), 13, UiTheme.WARNING, false);
         failed.setTextIsSelectable(true); failed.setPadding(0, dp(8), 0, 0); failed.setVisibility(GONE);
         download.setOnClickListener(v -> {
-            try { activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link))); failed.setVisibility(GONE); }
+            try { activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link))); failed.setVisibility(GONE); updateOpened = true; }
             catch (ActivityNotFoundException error) { failed.setVisibility(VISIBLE); }
         });
-        later.setOnClickListener(v -> { prefs.edit().putString("dismissed", newer).apply(); updateCard.setVisibility(GONE); renderBackground(); });
-        updateCard.setVisibility(VISIBLE);
-        renderBackground();
+        later.setOnClickListener(v -> { updatePrefs().edit().putString("dismissed", newer).apply(); update = null; renderCards(false); });
     }
 
-    void onResume() { if (ready) renderOverlay(); }
+    void onResume() {
+        if (shownCard == OVERLAY && Settings.canDrawOverlays(activity)) say(G(R.string.overlay_allowed), UiTheme.SUCCESS);
+        renderCards(true); checkUpdate();
+    }
 
     /** Battery optimization hint (DESIGN.md "Abertura confiável e uso contínuo"); one request on screen at a time. */
-    private void renderBackground() {
-        renderGms();
-        android.content.SharedPreferences prefs = activity.getSharedPreferences("background", 0);
+    private boolean backgroundPending() {
         android.os.PowerManager power = (android.os.PowerManager) activity.getSystemService(android.content.Context.POWER_SERVICE);
-        if (!ready || apps.isEmpty() || prefs.getBoolean("dismissed", false) || higherRequest() || gmsPending()
-            || power == null || power.isIgnoringBatteryOptimizations(activity.getPackageName())) {
-            backgroundCard.setVisibility(GONE); return;
-        }
-        backgroundCard.removeAllViews();
+        return ready && !apps.isEmpty() && !activity.getSharedPreferences("background", 0).getBoolean("dismissed", false)
+            && power != null && !power.isIgnoringBatteryOptimizations(activity.getPackageName());
+    }
+    private void showBackground() {
         label(backgroundCard, G(R.string.background_label), 13, UiTheme.MUTED, false);
         label(backgroundCard, G(R.string.background_title), 16, UiTheme.TEXT, true).setPadding(0, dp(2), 0, 0);
         label(backgroundCard, G(R.string.background_text), 14, UiTheme.MUTED, false).setPadding(0, dp(6), 0, 0);
@@ -219,28 +264,23 @@ final class VirtualSpacePanel extends LinearLayout {
             try { activity.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); failed.setVisibility(GONE); }
             catch (ActivityNotFoundException | SecurityException error) { failed.setVisibility(VISIBLE); }
         });
-        later.setOnClickListener(v -> { prefs.edit().putBoolean("dismissed", true).apply(); backgroundCard.setVisibility(GONE); });
-        backgroundCard.setVisibility(VISIBLE);
+        later.setOnClickListener(v -> { activity.getSharedPreferences("background", 0).edit().putBoolean("dismissed", true).apply(); renderCards(false); });
     }
 
     /** Point 1: card for the latest unexpected close of our own processes, until dismissed or sent. */
     private void showCrash() {
-        crashCard.removeAllViews();
-        String crash = ErrorReport.pendingCrash(activity);
-        if (crash == null) { crashCard.setVisibility(GONE); return; }
         label(crashCard, G(R.string.crash_label), 13, UiTheme.MUTED, false);
         label(crashCard, G(R.string.crash_title), 16, UiTheme.TEXT, true).setPadding(0, dp(2), 0, 0);
         label(crashCard, G(R.string.crash_text), 14, UiTheme.MUTED, false).setPadding(0, dp(6), 0, 0);
         Button send = new Button(activity); send.setText(R.string.send_error); UiTheme.button(send, UiTheme.SECONDARY);
         send.setContentDescription(G(R.string.crash_send_desc));
         send.setOnClickListener(v -> prepareReport(send, R.string.send_error, ErrorReport.Type.CRASH, crash, () -> {
-            ErrorReport.markCrashHandled(activity); crashCard.setVisibility(GONE); renderBackground(); }));
+            ErrorReport.markCrashHandled(activity); crash = null; renderCards(false); }));
         crashCard.addView(send, margins(-1, 12, 0));
         Button dismiss = new Button(activity); dismiss.setText(R.string.crash_dismiss); UiTheme.button(dismiss, UiTheme.QUIET);
         dismiss.setContentDescription(G(R.string.crash_dismiss_desc));
-        dismiss.setOnClickListener(v -> { ErrorReport.markCrashHandled(activity); crashCard.setVisibility(GONE); renderBackground(); });
+        dismiss.setOnClickListener(v -> { ErrorReport.markCrashHandled(activity); crash = null; renderCards(false); });
         crashCard.addView(dismiss, margins(-1, 4, 0));
-        crashCard.setVisibility(VISIBLE);
     }
 
     /** Collects the report on a worker ("Preparando o relatório…" on the button), then opens the preview. */
@@ -445,27 +485,21 @@ final class VirtualSpacePanel extends LinearLayout {
     private void render() {
         list.removeAllViews();
         count.setText(getResources().getQuantityString(R.plurals.app_count, apps.size(), apps.size()));
-        boolean ggInside = false;
-        for (VirtualSpace.App app : apps) if (app.gameGuardian) ggInside = true;
         if (apps.isEmpty()) {
             LinearLayout empty = card(list);
             label(empty, G(R.string.empty_title), 20, UiTheme.TEXT, true).setPadding(0, 0, 0, dp(8));
             label(empty, G(R.string.empty_text), 14, UiTheme.MUTED, false);
         }
-        if (ggOnPhone && !ggInside) {
+        if (ggOnPhone && !ggInside()) {
             Button addGg = new Button(activity); addGg.setText(R.string.add_gameguardian); UiTheme.button(addGg, UiTheme.PRIMARY);
             addGg.setOnClickListener(v -> addGameGuardian());
             list.addView(addGg, margins(-1, 0, 14));
         }
         for (VirtualSpace.App app : apps) list.addView(appCard(app));
-        renderOverlay();
+        renderCards(false);
     }
 
-    /** A crash, overlay or update card is asking something: the cards below them wait. */
-    private boolean higherRequest() {
-        return crashCard.getVisibility() == VISIBLE || updateCard.getVisibility() == VISIBLE
-            || (overlayCard.getVisibility() == VISIBLE && !Settings.canDrawOverlays(activity));
-    }
+    private boolean ggInside() { for (VirtualSpace.App app : apps) if (app.gameGuardian) return true; return false; }
 
     private android.content.SharedPreferences gmsPrefs() { return activity.getSharedPreferences("gms", 0); }
 
@@ -476,13 +510,8 @@ final class VirtualSpacePanel extends LinearLayout {
         return ready && hasGame && !gmsPrefs().getBoolean("dismissed", false) && VirtualSpace.gmsSupported() && !VirtualSpace.gmsInstalled();
     }
 
-    /** Offer to install Google Play Services (DESIGN.md "Cartão Google Play Services"). Called by renderBackground(). */
-    private void renderGms() {
-        gmsCard.removeAllViews();
-        if (busy || higherRequest() || !gmsPending()) {
-            gmsCard.setVisibility(GONE);
-            return;
-        }
+    /** Offer to install Google Play Services (DESIGN.md "Cartão Google Play Services"). */
+    private void showGms() {
         label(gmsCard, G(R.string.gms_card_title), 16, UiTheme.TEXT, true);
         label(gmsCard, G(R.string.gms_card_text), 14, UiTheme.MUTED, false).setPadding(0, dp(6), 0, 0);
         Button install = new Button(activity); install.setText(R.string.gms_install); UiTheme.button(install, UiTheme.SECONDARY);
@@ -490,7 +519,7 @@ final class VirtualSpacePanel extends LinearLayout {
         install.setOnClickListener(v -> confirmInstallGms());
         Button later = new Button(activity); later.setText(R.string.update_not_now); UiTheme.button(later, UiTheme.QUIET);
         later.setContentDescription(G(R.string.gms_dismiss_desc));
-        later.setOnClickListener(v -> { gmsPrefs().edit().putBoolean("dismissed", true).apply(); renderBackground(); });
+        later.setOnClickListener(v -> { gmsPrefs().edit().putBoolean("dismissed", true).apply(); renderCards(false); });
         boolean stack = getResources().getConfiguration().fontScale > 1.25f;
         LinearLayout buttons = new LinearLayout(activity); buttons.setOrientation(stack ? VERTICAL : HORIZONTAL);
         buttons.setGravity(Gravity.CENTER_VERTICAL);
@@ -500,7 +529,6 @@ final class VirtualSpacePanel extends LinearLayout {
         buttons.addView(install, first); buttons.addView(later, second);
         LinearLayout.LayoutParams buttonsLayout = new LinearLayout.LayoutParams(-1, -2); buttonsLayout.topMargin = dp(12);
         gmsCard.addView(buttons, buttonsLayout);
-        gmsCard.setVisibility(VISIBLE);
     }
 
     private void confirmInstallGms() {
@@ -566,6 +594,10 @@ final class VirtualSpacePanel extends LinearLayout {
             LinearLayout.LayoutParams warningLayout = new LinearLayout.LayoutParams(-1, -2); warningLayout.topMargin = dp(12);
             card.addView(warning, warningLayout);
         }
+        if (app.gameGuardian) {
+            TextView notice = new TextView(activity); notice.setText(R.string.gg_space_notice); UiTheme.text(notice, 13, UiTheme.MUTED, false);
+            LinearLayout.LayoutParams noticeLayout = new LinearLayout.LayoutParams(-1, -2); noticeLayout.topMargin = dp(12); card.addView(notice, noticeLayout);
+        }
         Button open = new Button(activity); open.setText(R.string.open); UiTheme.button(open, app.playLicense ? UiTheme.SECONDARY : UiTheme.PRIMARY);
         open.setContentDescription(G(app.playLicense ? R.string.open_desc_license : R.string.open_desc, app.label));
         open.setOnClickListener(v -> open(app, open));
@@ -582,18 +614,7 @@ final class VirtualSpacePanel extends LinearLayout {
         return card;
     }
 
-    private void renderOverlay() { renderOverlayCard(); renderBackground(); }
-
-    private void renderOverlayCard() {
-        overlayCard.removeAllViews();
-        boolean ggInside = false;
-        for (VirtualSpace.App app : apps) if (app.gameGuardian) ggInside = true;
-        if (!ggInside) { overlayCard.setVisibility(GONE); return; }
-        overlayCard.setVisibility(VISIBLE);
-        if (Settings.canDrawOverlays(activity)) {
-            label(overlayCard, G(R.string.overlay_allowed), 13, UiTheme.SUCCESS, false);
-            return;
-        }
+    private void showOverlay() {
         label(overlayCard, G(R.string.overlay_title), 20, UiTheme.TEXT, true).setPadding(0, 0, 0, dp(8));
         String text = G(R.string.overlay_text);
         if ("xiaomi".equalsIgnoreCase(Build.MANUFACTURER))
@@ -614,7 +635,7 @@ final class VirtualSpacePanel extends LinearLayout {
     private void setBusy(boolean value) {
         busy = value;
         add.setEnabled(!value && ready); file.setEnabled(!value && ready);
-        if (!value && ready) renderBackground();
+        if (!value && ready) renderCards(false);
     }
     private void say(String text, int color) {
         status.setText(text); status.setTextColor(color);

@@ -85,3 +85,11 @@
   - Cartões: Play Services e segundo plano aparecem um de cada vez, e "Agora não" passa ao próximo. Tela conferida por captura em inglês, fonte 1,0 e 1,5.
   - CatalogChecks: PASSED 25 checks em 5 de 7 execuções; 2 falhas por tempo esgotado no carregador antigo do laboratório, a intermitência já registrada acima.
   - Celular Xiaomi arm64: instalou e a tela inicial abriu sem erro no registro. GameGuardian e jogos reais ainda não testados.
+- **Virtual GG 0.21.0, emulador Android 14 x86_64 (29/12/2026), APK com chave de laboratório:**
+  - Aviso de atualização contra o GitHub real: a 0.18.0 pública mostrou "0.20.0 disponível"; o código novo, com versão de laboratório 0.19.9, também; a 0.21.0 não mostrou. O caminho pelo site (sem a API) foi conferido só por `curl` e teste de unidade.
+  - `motor/testar_motor.sh`: PASSED, 14 checagens do motor. Novas: um app do espaço lê o script em `/sdcard/Scripts`, e um link sem app chega como `ActivityNotFoundException`.
+  - Importação com o seletor de teste do `motorfixture` (`PickerActivity`), porque a imagem não tem o do Android: 3 `.lua` importados, `.txt` recusado, nome repetido perguntado e mantido como `(2)`.
+  - Editor: `adb shell am instrument -w -e step scripts br.com.virtuallab.test/br.com.virtuallab.CatalogChecks`, PASSED. Cobre leitura, edição, desfazer, rascunho, salvar com CRLF, arquivo alterado por fora, 250 KB e giro. Imagens em `files/script-checks`.
+  - Arquivo de 250 KB: 46 ms por tecla e cerca de 8 s para montar a tela. Um `EditText` puro levou 7,6 s no mesmo emulador, sem aceleração. Falta medir em celular.
+  - RedactorTest 4 e ScriptsTest 7; CatalogChecks PASSED 21.
+  - **Não testado:** GameGuardian executando o script importado, seletor real do Android, teclado na tela, celular arm64, Exportar, texto do cartão do GameGuardian, fonte grande, TalkBack, revisão do hindi e `testar_atualizacao.sh` nesta versão.
