@@ -61,7 +61,7 @@ public final class ProbeActivity extends Activity {
             Process cat = new ProcessBuilder("/system/bin/cat", root + "/Scripts/vgg-check.lua", root + "/Scripts/vgg-dir/a/w.lua").start();
             byte[] data = new byte[64]; int length = 0, n;
             while ((n = cat.getInputStream().read(data, length, data.length - length)) > 0) length += n;
-            return (root.getPath().length() < 45 ? "short" : "LONG") + " " + dirs + " " + new String(data, 0, length) + " " + root + " files=" + getExternalFilesDir(null);
+            return (root.getPath().length() < 45 ? "short" : "LONG") + " " + dirs + " " + new String(data, 0, length) + " " + root + " files=" + getExternalFilesDir(null) + " cache=" + getExternalCacheDir();
         });
         check("play", () -> { try { return "version " + getPackageManager().getPackageInfo("com.android.vending", 0).versionName; }
             catch (android.content.pm.PackageManager.NameNotFoundException e) { return "absent"; } });

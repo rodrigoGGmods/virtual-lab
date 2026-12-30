@@ -344,6 +344,20 @@ index abeb45b..aea2e12 100644
      public boolean isEnableDaemonService() {
          return true;
      }
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/IOCore.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/IOCore.java
+index bf4d3ed..1058350 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/core/IOCore.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/core/IOCore.java
+@@ -131,7 +131,8 @@ public class IOCore {
+             rule.put(String.format("/data/misc/profiles/cur/%d/%s", BlackBoxCore.getUserId(), packageName), profilesCurDir.getAbsolutePath());
+             rule.put(String.format("/data/misc/profiles/ref/%d/%s", BlackBoxCore.getUserId(), packageName), profilesRefDir.getAbsolutePath());
+ 
+-            if (BlackBoxCore.getContext().getExternalCacheDir() != null && context.getExternalCacheDir() != null) {
++            // Virtual GG: this used to depend on getExternalCacheDir(), which can fail once and left the guest without /sdcard.
++            if (BEnvironment.getExternalVirtualRoot() != null) {
+                 File external = BEnvironment.getExternalUserDir(BlackBoxCore.getUserId());
+ 
+                 
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/env/BEnvironment.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/env/BEnvironment.java
 index a40e626..2bed33f 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/core/env/BEnvironment.java
@@ -3187,7 +3201,7 @@ index 517d9ff..f4d4bbf 100644
      }
  
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IStorageManagerProxy.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IStorageManagerProxy.java
-index 281ed3c..885ec86 100644
+index 281ed3c..02e85d4 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IStorageManagerProxy.java
 +++ b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IStorageManagerProxy.java
 @@ -8,8 +8,10 @@ import java.lang.reflect.Method;
@@ -3201,7 +3215,7 @@ index 281ed3c..885ec86 100644
  import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
  import top.niunaijun.blackbox.fake.hook.MethodHook;
  import top.niunaijun.blackbox.fake.hook.ProxyMethod;
-@@ -43,6 +45,33 @@ public class IStorageManagerProxy extends BinderInvocationStub {
+@@ -43,6 +45,37 @@ public class IStorageManagerProxy extends BinderInvocationStub {
          return false;
      }
  
@@ -3217,6 +3231,10 @@ index 281ed3c..885ec86 100644
 +                android.content.pm.PackageManager manager = BlackBoxCore.getContext().getPackageManager();
 +                android.content.pm.ApplicationInfo info = BlackBoxCore.getBPackageManager().getApplicationInfo(packageName, 0, BActivityThread.getUserId());
 +                if (info == null) return volumes;
++                // Through the real path: Android refuses to create an app folder it does not recognise by the link.
++                java.io.File data = BEnvironment.getExternalDataDir(packageName, BActivityThread.getUserId());
++                top.niunaijun.blackbox.utils.FileUtils.mkdirs(new java.io.File(data, "files"));
++                top.niunaijun.blackbox.utils.FileUtils.mkdirs(new java.io.File(data, "cache"));
 +                wanted = BlackBoxCore.get().useShortStoragePath(packageName, info.loadLabel(manager));
 +                sShortPath = wanted;
 +            }
@@ -3235,7 +3253,7 @@ index 281ed3c..885ec86 100644
      @ProxyMethod("getVolumeList")
      public static class GetVolumeList extends MethodHook {
          @Override
-@@ -52,7 +81,7 @@ public class IStorageManagerProxy extends BinderInvocationStub {
+@@ -52,7 +85,7 @@ public class IStorageManagerProxy extends BinderInvocationStub {
                  if (volumeList == null) {
                      return method.invoke(who, args);
                  }
@@ -3244,7 +3262,7 @@ index 281ed3c..885ec86 100644
              }
              try {
                  int uid = (int) args[0];
-@@ -62,7 +91,7 @@ public class IStorageManagerProxy extends BinderInvocationStub {
+@@ -62,7 +95,7 @@ public class IStorageManagerProxy extends BinderInvocationStub {
                  if (volumeList == null) {
                      return method.invoke(who, args);
                  }
