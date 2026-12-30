@@ -34,6 +34,10 @@ public final class VirtualLabApplication extends Application {
                 @Override public boolean isUseVpnNetwork() { return false; }
                 @Override public boolean isDisableFlagSecure() { return false; }
                 @Override public String getLogSenderChatId() { return null; }
+                // GameGuardian cuts the script path at 120 characters: "….lua" arrived as "….lu".
+                @Override public boolean useShortStoragePath(String packageName, CharSequence label) {
+                    return VirtualSpace.isGameGuardian(packageName, label == null ? null : label.toString());
+                }
             });
         } catch (Throwable error) {
             engineFailure = error;

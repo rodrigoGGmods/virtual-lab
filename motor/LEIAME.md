@@ -52,6 +52,8 @@ Para testar: `motor/testar_atualizacao.sh` e `motor/testar_motor.sh`.
 
 Na 0.21.0 entrou também: `BaseInstrumentationDelegate.execStartActivity` devolve o erro original do Android. Antes, `ActivityNotFoundException` e `SecurityException` chegavam ao app embrulhadas em `Exception: Oops!`, que ele não trata, e o app fechava. Acontecia, por exemplo, com um link da Play Store num espaço sem Play Store.
 
+Na 0.21.1: o GameGuardian recebe o armazenamento por um atalho curto (`sd0` na pasta de dados, link simbólico para `getExternalUserDir`), porque corta o caminho do script em 120 caracteres. Quem decide é o app, em `ClientConfiguration.useShortStoragePath`; os outros convidados não mudam. Um link, e não o caminho virtual `/storage/emulated/0`, porque o redirecionamento do motor só vale para chamadas Java.
+
 ## O que `proxyservice_foreground.patch` muda (0.19.0)
 
 Aplicado depois de `virtualgg_estabilidade.patch`. O `startForeground()` do `ProxyService` chega ao sistema real, em um canal de notificação que existe, com nova tentativa sem tipo quando o Android recusa o tipo. O objetivo é evitar que jogos como o Real City sejam fechados cerca de 30 s depois de iniciar um serviço. No emulador Android 14 (28/12/2026) o defeito não se reproduziu com um app de laboratório: falta confirmar no celular, com o jogo.

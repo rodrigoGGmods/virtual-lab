@@ -53,6 +53,16 @@ public final class ProbeActivity extends Activity {
             catch (android.content.ActivityNotFoundException e) { return "caught"; } });
         // GameGuardian looks for scripts by these paths.
         check("script", () -> script("/sdcard") + " " + script(android.os.Environment.getExternalStorageDirectory().getPath()) + " " + script("/storage/emulated/0"));
+        // The path GameGuardian is given must be short, work for native code too (a child process has no engine hooks) and take writes.
+        check("storage", () -> {
+            File root = android.os.Environment.getExternalStorageDirectory(), made = new File(root, "Scripts/vgg-dir/a");
+            boolean dirs = made.isDirectory() || made.mkdirs();
+            try (FileOutputStream out = new FileOutputStream(new File(made, "w.lua"))) { out.write("w".getBytes()); }
+            Process cat = new ProcessBuilder("/system/bin/cat", root + "/Scripts/vgg-check.lua", root + "/Scripts/vgg-dir/a/w.lua").start();
+            byte[] data = new byte[64]; int length = 0, n;
+            while ((n = cat.getInputStream().read(data, length, data.length - length)) > 0) length += n;
+            return (root.getPath().length() < 45 ? "short" : "LONG") + " " + dirs + " " + new String(data, 0, length) + " " + root + " files=" + getExternalFilesDir(null);
+        });
         check("play", () -> { try { return "version " + getPackageManager().getPackageInfo("com.android.vending", 0).versionName; }
             catch (android.content.pm.PackageManager.NameNotFoundException e) { return "absent"; } });
         check("installer", () -> String.valueOf(getPackageManager().getInstallerPackageName(getPackageName())));

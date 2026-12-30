@@ -109,6 +109,8 @@ final class SpaceChecks {
         expect(got.contains("callback=ok"), "network callback");
         expect(got.contains("no app=caught"), "app can catch that nothing opens its link");
         expect(got.contains("script=gg.alert(1) gg.alert(1) gg.alert(1)"), "imported script is found at /sdcard/Scripts");
+        expect(got.contains("storage=short true gg.alert(1)w "), "GameGuardian gets a short storage path that also works outside Java");
+        expect(new File(ScriptStore.folder(runner.getTargetContext()), "vgg-dir/a/w.lua").isFile(), "what it writes there lands in the same folder");
         expect(got.contains("play=absent"), "no invented Play Store");
         expect(got.contains("installer=null"), "installer not claimed to be Google Play");
         expect(got.contains("broadcasts=distinct") && got.contains("received A") && !got.contains("received B"), "each PendingIntent keeps its action");

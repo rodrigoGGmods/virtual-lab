@@ -75,3 +75,7 @@
   - Tela inicial com um aviso por vez: `VirtualSpacePanel.renderCards` é o único lugar que mostra ou esconde cartões. Ordem em DESIGN.md.
   - `UpdateChecker.latest`: falha de rede não apaga a versão conhecida e tenta de novo em 10 minutos. Se a API do GitHub recusar (60 consultas por hora por endereço, dividido entre muita gente no 4G), usa o redirecionamento do site. **Esse caminho exige tag `vX.Y.Z` e APK `virtual-gg-X.Y.Z.apk`**. Sufixo na versão não derruba mais o app.
   - Aviso do GG "versão não optimizada do espaço virtual": vem do próprio GG, e o usuário continuou usando a ferramenta depois dele. A condição que o dispara não foi investigada; falta analisar o APK do GG no computador do usuário. Não falsificar pacote nem assinatura de outro espaço. O cartão do GG explica o aviso.
+- Versão 0.21.1 (30/12/2026, sem Release): script com nome comprido não abria no GameGuardian ("Arquivo não encontrado: ….lu").
+  - Causa: o campo do GG corta o caminho em 120 caracteres (medido em duas capturas do usuário, as duas cortadas exatamente no 120º). A pasta Scripts do espaço já gastava 93, e só cabiam nomes de até 27.
+  - Correção: o GG recebe como cartão de memória o atalho `sd0` da pasta de dados do Virtual GG, que leva à mesma pasta (`BEnvironment.getShortExternalUserDir`). Só o GG (`ClientConfiguration.useShortStoragePath`); os jogos continuam com o caminho de antes. Cabem nomes de até 77. Nenhum arquivo muda de lugar.
+  - O GG pode lembrar o último caminho comprido. Digitar `/sdcard/Scripts/nome.lua` uma vez no campo também resolve.

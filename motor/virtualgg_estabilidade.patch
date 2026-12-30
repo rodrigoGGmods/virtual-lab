@@ -23,7 +23,7 @@ index 1613405..e862bc9 100644
      String[] getPackagesForUid(int uid, int userId);
  }
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java b/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java
-index d0de2dc..bd40d9e 100644
+index d0de2dc..c9ea9c9 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java
 +++ b/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java
 @@ -83,6 +83,7 @@ public class BlackBoxCore extends ClientConfiguration {
@@ -75,7 +75,17 @@ index d0de2dc..bd40d9e 100644
              return false;
          }
          startActivity(launchIntentForPackage, userId);
-@@ -1254,143 +1273,7 @@ public class BlackBoxCore extends ClientConfiguration {
+@@ -1249,148 +1268,17 @@ public class BlackBoxCore extends ClientConfiguration {
+         return mClientConfiguration.getHostPackageName();
+     }
+ 
++    /** Virtual GG: see ClientConfiguration.useShortStoragePath. */
++    public boolean useShortStoragePath(String packageName, CharSequence label) {
++        return mClientConfiguration != null && mClientConfiguration.useShortStoragePath(packageName, label);
++    }
++
+     @Override
+     public boolean requestInstallPackage(File file, int userId) {
          return mClientConfiguration.requestInstallPackage(file, userId);
      }
  
@@ -318,6 +328,62 @@ index a1956f6..803ae8f 100644
      }
  
      @Override
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/app/configuration/ClientConfiguration.java b/Bcore/src/main/java/top/niunaijun/blackbox/app/configuration/ClientConfiguration.java
+index abeb45b..aea2e12 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/app/configuration/ClientConfiguration.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/app/configuration/ClientConfiguration.java
+@@ -13,6 +13,11 @@ public abstract class ClientConfiguration {
+ 
+     public abstract String getHostPackageName();
+ 
++    /** Virtual GG: guests with a length limit on the paths they show get the shared storage by a short link. */
++    public boolean useShortStoragePath(String packageName, CharSequence label) {
++        return false;
++    }
++
+     public boolean isEnableDaemonService() {
+         return true;
+     }
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/env/BEnvironment.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/env/BEnvironment.java
+index a40e626..2bed33f 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/core/env/BEnvironment.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/core/env/BEnvironment.java
+@@ -75,6 +75,35 @@ public class BEnvironment {
+         return new File(sExternalVirtualRoot, String.format(Locale.CHINA, "storage/emulated/%d/", userId));
+     }
+ 
++    /**
++     * Virtual GG: the same folder as getExternalUserDir by a link of about 34 characters instead of 85.
++     * GameGuardian cuts the script path at 120 characters, and long file names lost their ending.
++     * Falls back to the real folder when the link cannot be made.
++     */
++    public static File getShortExternalUserDir(int userId) {
++        File target = getExternalUserDir(userId);
++        File link = new File(BlackBoxCore.getContext().getCacheDir().getParent(), "sd" + userId);
++        FileUtils.mkdirs(target);
++        try {
++            String current = null;
++            try {
++                current = android.system.Os.readlink(link.getPath());
++            } catch (android.system.ErrnoException ignored) {
++            }
++            if (!target.getPath().equals(current)) {
++                if (current != null) link.delete();
++                android.system.Os.symlink(target.getPath(), link.getPath());
++            }
++        } catch (android.system.ErrnoException e) {
++            // Two guests may race to create it; what matters is that it leads to the folder.
++        }
++        try {
++            if (link.isDirectory() && target.getPath().equals(android.system.Os.readlink(link.getPath()))) return link;
++        } catch (android.system.ErrnoException ignored) {
++        }
++        return target;
++    }
++
+     public static File getUserDir(int userId) {
+         return new File(sVirtualRoot, String.format(Locale.CHINA, "data/user/%d", userId));
+     }
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/BProcessManagerService.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/BProcessManagerService.java
 index b699bcb..2cb090e 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/BProcessManagerService.java
@@ -3120,6 +3186,73 @@ index 517d9ff..f4d4bbf 100644
          }
      }
  
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IStorageManagerProxy.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IStorageManagerProxy.java
+index 281ed3c..885ec86 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IStorageManagerProxy.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IStorageManagerProxy.java
+@@ -8,8 +8,10 @@ import java.lang.reflect.Method;
+ import black.android.os.BRServiceManager;
+ import black.android.os.mount.BRIMountServiceStub;
+ import black.android.os.storage.BRIStorageManagerStub;
++import black.android.os.storage.BRStorageVolume;
+ import top.niunaijun.blackbox.BlackBoxCore;
+ import top.niunaijun.blackbox.app.BActivityThread;
++import top.niunaijun.blackbox.core.env.BEnvironment;
+ import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
+ import top.niunaijun.blackbox.fake.hook.MethodHook;
+ import top.niunaijun.blackbox.fake.hook.ProxyMethod;
+@@ -43,6 +45,33 @@ public class IStorageManagerProxy extends BinderInvocationStub {
+         return false;
+     }
+ 
++    private static volatile Boolean sShortPath;
++
++    /** Virtual GG: only for the guests the host asked for; every other guest keeps the usual path. */
++    private static StorageVolume[] shortPath(StorageVolume[] volumes) {
++        try {
++            Boolean wanted = sShortPath;
++            if (wanted == null) {
++                String packageName = BActivityThread.getAppPackageName();
++                if (packageName == null) return volumes;
++                android.content.pm.PackageManager manager = BlackBoxCore.getContext().getPackageManager();
++                android.content.pm.ApplicationInfo info = BlackBoxCore.getBPackageManager().getApplicationInfo(packageName, 0, BActivityThread.getUserId());
++                if (info == null) return volumes;
++                wanted = BlackBoxCore.get().useShortStoragePath(packageName, info.loadLabel(manager));
++                sShortPath = wanted;
++            }
++            if (!wanted) return volumes;
++            java.io.File path = BEnvironment.getShortExternalUserDir(BActivityThread.getUserId());
++            for (StorageVolume volume : volumes) {
++                BRStorageVolume.get(volume)._set_mPath(path);
++                if (BuildCompat.isPie()) BRStorageVolume.get(volume)._set_mInternalPath(path);
++            }
++        } catch (Throwable e) {
++            android.util.Log.w("IStorageManagerProxy", "short storage path", e);
++        }
++        return volumes;
++    }
++
+     @ProxyMethod("getVolumeList")
+     public static class GetVolumeList extends MethodHook {
+         @Override
+@@ -52,7 +81,7 @@ public class IStorageManagerProxy extends BinderInvocationStub {
+                 if (volumeList == null) {
+                     return method.invoke(who, args);
+                 }
+-                return volumeList;
++                return shortPath(volumeList);
+             }
+             try {
+                 int uid = (int) args[0];
+@@ -62,7 +91,7 @@ public class IStorageManagerProxy extends BinderInvocationStub {
+                 if (volumeList == null) {
+                     return method.invoke(who, args);
+                 }
+-                return volumeList;
++                return shortPath(volumeList);
+             } catch (Throwable t) {
+                 return method.invoke(who, args);
+             }
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyBroadcastReceiver.java b/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyBroadcastReceiver.java
 index b6d5cfb..9c1a28c 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyBroadcastReceiver.java
