@@ -93,3 +93,9 @@
   - Arquivo de 250 KB: 46 ms por tecla e cerca de 8 s para montar a tela. Um `EditText` puro levou 7,6 s no mesmo emulador, sem aceleração. Falta medir em celular.
   - RedactorTest 4 e ScriptsTest 7; CatalogChecks PASSED 21.
   - **Não testado:** GameGuardian executando o script importado, seletor real do Android, teclado na tela, celular arm64, Exportar, texto do cartão do GameGuardian, fonte grande, TalkBack, revisão do hindi e `testar_atualizacao.sh` nesta versão.
+- **Virtual GG 0.21.1, emulador Android 14 x86_64 (30/12/2026), APK com chave de laboratório:**
+  - Primeira tentativa (`536a57f`): o atalho funcionou, mas em uma de duas rodadas o convidado ficou sem `/sdcard`. O motor dependia de `getExternalCacheDir()`, e o Android recusou criar essa pasta pelo atalho; por que recusou só às vezes não foi esclarecido. Corrigido em `7919894`.
+  - Depois da correção: `testar_motor.sh` PASSED em 4 de 4 rodadas com instalação limpa. O app de teste lê e grava pelo atalho, também de um processo filho sem os ganchos do motor.
+  - Instalação por cima do APK de laboratório 0.19.9: `codigo_com.ta.strike.ops.lua` continuou na pasta, e o caminho entregue passou de comprido para curto.
+  - ScriptChecks PASSED. CatalogChecks PASSED 21 na terceira execução; as duas anteriores pararam esperando telas do Laboratório, em pontos diferentes. Provável lentidão do emulador, sem prova.
+  - **Não testado:** o GameGuardian real abrindo o script pelo atalho, celular arm64 e outras versões do Android.
