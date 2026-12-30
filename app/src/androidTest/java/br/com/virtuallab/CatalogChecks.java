@@ -15,7 +15,7 @@ public final class CatalogChecks extends Instrumentation {
     private String step;
     @Override public void onCreate(Bundle args) { super.onCreate(args); step = args == null ? null : args.getString("step"); start(); }
     @Override public void onStart() {
-        if ("scripts".equals(step)) { new ScriptChecks(this).run(); return; }
+        if ("scripts".equals(step) || "files".equals(step)) { new ScriptChecks(this, step).run(); return; }
         if (step != null) { new SpaceChecks(this, step).run(); return; }
         File sandbox = new File(getTargetContext().getFilesDir(), "catalog-checks");
         try {

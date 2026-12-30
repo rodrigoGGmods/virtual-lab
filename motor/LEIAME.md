@@ -54,6 +54,8 @@ Na 0.21.0 entrou também: `BaseInstrumentationDelegate.execStartActivity` devolv
 
 Na 0.21.1: o GameGuardian recebe o armazenamento por um atalho curto (`sd0` na pasta de dados, link simbólico para `getExternalUserDir`), porque corta o caminho do script em 120 caracteres. Quem decide é o app, em `ClientConfiguration.useShortStoragePath`; os outros convidados não mudam. Um link, e não o caminho virtual `/storage/emulated/0`, porque o redirecionamento do motor só vale para chamadas Java.
 
+Na 0.22.0: para o GameGuardian, `File.isFile()` e `File.isDirectory()` também passam pelo redirecionamento (`NativeCore.enableFileAttributes`, gancho de `UnixFileSystem.getBooleanAttributes0`). O projeto original deixou esse gancho escrito e desligado, sem dizer o motivo; nos jogos ele continua desligado.
+
 ## O que `proxyservice_foreground.patch` muda (0.19.0)
 
 Aplicado depois de `virtualgg_estabilidade.patch`. O `startForeground()` do `ProxyService` chega ao sistema real, em um canal de notificação que existe, com nova tentativa sem tipo quando o Android recusa o tipo. O objetivo é evitar que jogos como o Real City sejam fechados cerca de 30 s depois de iniciar um serviço. No emulador Android 14 (28/12/2026) o defeito não se reproduziu com um app de laboratório: falta confirmar no celular, com o jogo.

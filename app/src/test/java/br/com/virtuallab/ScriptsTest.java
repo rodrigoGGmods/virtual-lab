@@ -60,12 +60,38 @@ public class ScriptsTest {
         ScriptStore.write(new File(root, "b.lua"), "1".getBytes()); ScriptStore.write(new File(root, "A.lua"), "2".getBytes());
         ScriptStore.write(new File(root, "c.txt"), "3".getBytes()); ScriptStore.temp(root);
         List<ScriptStore.Script> list = ScriptStore.list(root);
-        assertEquals(2, list.size()); assertEquals("A.lua", list.get(0).name);
+        assertEquals(3, list.size()); assertEquals("A.lua", list.get(0).name); assertTrue(list.get(0).lua); assertFalse(list.get(2).lua);
         assertEquals("b (2).lua", ScriptStore.freeName(root, "b.lua").getName());
         ScriptStore.removeTemps(root); assertEquals(3, root.listFiles().length);
         try { ScriptStore.copy(new ByteArrayInputStream(new byte[11]), new File(root, "x"), 10); fail(); } catch (ScriptStore.TooBig expected) { }
         ScriptStore.saveDraft(root, "b.lua", "x\ny", "d"); assertEquals("x\ny", ScriptStore.draft(root, "b.lua").text);
         ScriptStore.removeDraft(root, "b.lua"); assertNull(ScriptStore.draft(root, "b.lua"));
+    }
+    @Test public void otherFilesAndNames() throws Exception {
+        File root = folder.newFolder("s"), drafts = folder.newFolder("d");
+        for (String name : new String[]{"a.LUA", "b.txt", "c.json", "noext", ".hidden", "fotos_com.ta.strike.ops.txt"}) ScriptStore.write(new File(root, name), name.getBytes());
+        assertTrue(new File(root, "folder").mkdir()); ScriptStore.temp(root);
+        StringBuilder lua = new StringBuilder(), other = new StringBuilder();
+        for (ScriptStore.Script script : ScriptStore.list(root)) (script.lua ? lua : other).append(script.name).append(' ');
+        assertEquals("a.LUA ", lua.toString()); assertEquals("b.txt c.json fotos_com.ta.strike.ops.txt noext ", other.toString()); assertEquals(1, ScriptStore.folders(root));
+        assertEquals("script.txt", ScriptStore.safeName(".txt"));
+        StringBuilder big = new StringBuilder(); for (int i = 0; i < 300; i++) big.append('x');
+        assertTrue(ScriptStore.safeName(big + ".txt").endsWith("x.txt"));
+        assertEquals("noext (2)", ScriptStore.freeName(root, "noext").getName()); assertEquals("b (2).txt", ScriptStore.freeName(root, "b.txt").getName());
+
+        ScriptStore.saveDraft(drafts, "b.txt", "new", "d");
+        try { ScriptStore.rename(drafts, new File(root, "b.txt"), "A.lua"); fail(); } catch (ScriptStore.NameTaken expected) { }
+        assertTrue(new File(root, "b.txt").isFile()); assertEquals("new", ScriptStore.draft(drafts, "b.txt").text);
+        assertEquals("d.txt", ScriptStore.rename(drafts, new File(root, "b.txt"), " d ")); // extension kept
+        assertEquals("new", ScriptStore.draft(drafts, "d.txt").text); assertNull(ScriptStore.draft(drafts, "b.txt"));
+        assertEquals("D.txt", ScriptStore.rename(drafts, new File(root, "d.txt"), "D.txt"));
+        assertEquals("d.lua", ScriptStore.rename(drafts, new File(root, "D.txt"), "../d.lua")); assertTrue(new File(root, "d.lua").isFile());
+
+        assertEquals("e.lua", ScriptStore.rename(drafts, new File(root, "d.lua"), "e.lua.lua"));
+
+        String guest = "/data/user/0/br.com.virtuallab/sd0/Scripts"; String name = big.substring(0, 73) + ".lua"; // 77, the longest that fits
+        assertFalse(ScriptStore.tooLong(guest, name)); assertTrue(ScriptStore.tooLong(guest, "x" + name));
+        assertFalse(ScriptStore.isPlain("../a.txt")); assertFalse(ScriptStore.isPlain(".a.txt")); assertFalse(ScriptStore.isPlain(null));
     }
     @Test public void history() {
         StringBuilder text = new StringBuilder("ab"); EditHistory history = new EditHistory();

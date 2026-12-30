@@ -96,6 +96,8 @@ final class SpaceChecks {
     private void engine(File root) throws Exception {
         File script = new File(ScriptStore.folder(runner.getTargetContext()), "vgg-check.lua");
         ScriptStore.write(script, "gg.alert(1)".getBytes());
+        runner.runOnMainSync(() -> ((android.content.ClipboardManager) runner.getTargetContext().getSystemService(Context.CLIPBOARD_SERVICE))
+            .setPrimaryClip(android.content.ClipData.newPlainText("path", "/sd0/Scripts/a.lua")));
         String got = probe(root);
         //noinspection ResultOfMethodCallIgnored
         script.delete();
@@ -109,6 +111,8 @@ final class SpaceChecks {
         expect(got.contains("callback=ok"), "network callback");
         expect(got.contains("no app=caught"), "app can catch that nothing opens its link");
         expect(got.contains("script=gg.alert(1) gg.alert(1) gg.alert(1)"), "imported script is found at /sdcard/Scripts");
+        expect(got.contains("attributes=ok ok ok ok"), "a script is a file and Scripts a folder by every path");
+        expect(got.contains("paste=/sd0/Scripts/a.lua"), "a path copied in Virtual GG can be pasted inside the space");
         expect(got.contains("storage=short true gg.alert(1)w "), "GameGuardian gets a short storage path that also works outside Java");
         expect(!got.contains("files=null") && !got.contains("cache=null"), "the app's own shared folders exist");
         expect(new File(ScriptStore.folder(runner.getTargetContext()), "vgg-dir/a/w.lua").isFile(), "what it writes there lands in the same folder");

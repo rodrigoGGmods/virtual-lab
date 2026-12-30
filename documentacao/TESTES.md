@@ -90,7 +90,7 @@
   - `motor/testar_motor.sh`: PASSED, 14 checagens do motor. Novas: um app do espaço lê o script em `/sdcard/Scripts`, e um link sem app chega como `ActivityNotFoundException`.
   - Importação com o seletor de teste do `motorfixture` (`PickerActivity`), porque a imagem não tem o do Android: 3 `.lua` importados, `.txt` recusado, nome repetido perguntado e mantido como `(2)`.
   - Editor: `adb shell am instrument -w -e step scripts br.com.virtuallab.test/br.com.virtuallab.CatalogChecks`, PASSED. Cobre leitura, edição, desfazer, rascunho, salvar com CRLF, arquivo alterado por fora, 250 KB e giro. Imagens em `files/script-checks`.
-  - Arquivo de 250 KB: 46 ms por tecla e cerca de 8 s para montar a tela. Um `EditText` puro levou 7,6 s no mesmo emulador, sem aceleração. Falta medir em celular.
+  - Arquivo de 250 KB: 46 ms por tecla. O tempo de abertura anotado aqui (cerca de 8 s) estava medido errado: contado desde o toque, são cerca de 40 s neste emulador sem aceleração, na 0.21.1 e na 0.22.0. Um `EditText` puro levou 5 a 7 s. Falta medir em celular.
   - RedactorTest 4 e ScriptsTest 7; CatalogChecks PASSED 21.
   - **Não testado:** GameGuardian executando o script importado, seletor real do Android, teclado na tela, celular arm64, Exportar, texto do cartão do GameGuardian, fonte grande, TalkBack, revisão do hindi e `testar_atualizacao.sh` nesta versão.
 - **Virtual GG 0.21.1, emulador Android 14 x86_64 (30/12/2026), APK com chave de laboratório:**
@@ -99,3 +99,11 @@
   - Instalação por cima do APK de laboratório 0.19.9: `codigo_com.ta.strike.ops.lua` continuou na pasta, e o caminho entregue passou de comprido para curto.
   - ScriptChecks PASSED. CatalogChecks PASSED 21 na terceira execução; as duas anteriores pararam esperando telas do Laboratório, em pontos diferentes. Provável lentidão do emulador, sem prova.
   - **Não testado:** o GameGuardian real abrindo o script pelo atalho, celular arm64 e outras versões do Android.
+- **Virtual GG 0.22.0, emulador Android 14 x86_64 (30/12/2026), APK com chave de laboratório:**
+  - Defeito do `/sdcard` reproduzido: na 0.21.1 publicada, `isFile()`/`isDirectory()` erram em `/sdcard` e em `/storage/emulated/0`; na 0.22.0 acertam nos três caminhos (`attributes=` em `testar_motor.sh`, PASSED). Falta repetir com o GameGuardian real.
+  - Colar dentro do espaço um caminho copiado no Virtual GG: PASSED com o app de teste (`paste=`).
+  - `-e step files`: abas, contagem, giro, caminho mostrado, aviso de nome longo, `.txt` sem cores e sem indentação, CRLF, arquivo regravado por fora, "Substituir" sobre arquivo de mais de 256 KB e recusa de texto acima do limite. PASSED.
+  - `-e step scripts` PASSED; testes de unidade 12; CatalogChecks PASSED 21, com falhas intermitentes em execuções seguidas, à espera de telas do Laboratório, como na 0.21.1.
+  - À mão, em português: importação de `.lua` + `.txt` + `.png` recusado, copiar caminho, renomear (nome existente, novo, com `.lua` repetido) e exportar pela lista, com o seletor de teste.
+  - `testar_motor.sh` precisa do adb sem root: com `adb root`, a checagem de telas internas acusa falha que não existe.
+  - **Não testado:** GameGuardian real, celular arm64, seletor real do Android, teclado na tela, fonte 1,5, TalkBack e revisão do hindi.

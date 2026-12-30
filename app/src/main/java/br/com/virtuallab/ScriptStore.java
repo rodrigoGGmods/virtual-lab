@@ -10,20 +10,23 @@ import java.security.MessageDigest;
 import java.util.*;
 
 /**
- * The ".lua" files GameGuardian sees inside the virtual space as /sdcard/Scripts. The engine redirects
- * /sdcard of every guest to this folder of ours, so guests never see the phone's own files.
+ * The Scripts folder GameGuardian sees inside the virtual space: ".lua" scripts and what they save there.
+ * The engine redirects the storage of every guest to a folder of ours, so guests never see the phone's own files.
  */
 final class ScriptStore {
-    static final String GUEST_PATH = "/sdcard/Scripts";
+    /** GameGuardian 102.1 cuts the path in "Execute script" here. */
+    static final int MAX_PATH = 120;
     static final long MAX_IMPORT = 20L * 1024 * 1024;
     static final int MAX_EDIT = 256 * 1024;
     private static final String TEMP_PREFIX = ".vgg-", TEMP_SUFFIX = ".tmp";
 
     static final class TooBig extends IOException { TooBig() { super("too big"); } }
 
+    static final class NameTaken extends IOException { NameTaken() { super("name taken"); } }
+
     static final class Script {
-        final File file; final String name; final long size, modified; final boolean compiled;
-        Script(File file) { this.file = file; name = file.getName(); size = file.length(); modified = file.lastModified(); compiled = looksBinary(file); }
+        final File file; final String name; final long size, modified; final boolean lua, binary;
+        Script(File file) { lua = isLua(file.getName()); this.file = file; name = file.getName(); size = file.length(); modified = file.lastModified(); binary = looksBinary(file); }
     }
 
     /** Text of a script plus what is needed to write it back without changing anything else. */
@@ -42,22 +45,39 @@ final class ScriptStore {
         return folder;
     }
 
+    /** The same folder by the path GameGuardian is given. Not on the main thread: may create the engine's short link. */
+    static String guestPath(Context context) throws IOException {
+        File folder = folder(context);
+        try { return new File(top.niunaijun.blackbox.core.env.BEnvironment.getShortExternalUserDir(0), folder.getName()).getPath(); }
+        catch (RuntimeException | LinkageError engine) { return folder.getPath(); }
+    }
+
     static boolean isLua(String name) { return name != null && name.toLowerCase(Locale.ROOT).endsWith(".lua"); }
+    static boolean isTxt(String name) { return name != null && name.toLowerCase(Locale.ROOT).endsWith(".txt"); }
+    /** A visible file directly in the folder, whatever its extension. */
+    static boolean isPlain(String name) { return name != null && !name.isEmpty() && !name.startsWith(".") && name.equals(new File(name).getName()); }
+    static boolean tooLong(String guestPath, String name) { return guestPath.length() + 1 + name.length() > MAX_PATH; }
 
     static List<Script> list(File folder) throws IOException {
         File[] files = folder.listFiles();
         if (files == null) throw new IOException("folder unavailable");
         List<Script> result = new ArrayList<>();
-        for (File file : files) if (isLua(file.getName()) && !file.getName().startsWith(".") && file.isFile()) result.add(new Script(file));
+        for (File file : files) if (isPlain(file.getName()) && file.isFile()) result.add(new Script(file));
         result.sort((a, b) -> { int order = a.name.compareToIgnoreCase(b.name); return order != 0 ? order : a.name.compareTo(b.name); });
         return result;
+    }
+
+    /** Folders are not opened by the app; the screen only says how many there are. */
+    static int folders(File folder) {
+        File[] found = folder.listFiles(file -> isPlain(file.getName()) && file.isDirectory());
+        return found == null ? 0 : found.length;
     }
 
     /** Turns a name given by another app into a plain file name: never a path, never hidden. */
     static String safeName(String raw) {
         String name = raw == null ? "" : raw;
         name = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1).replaceAll("[\\p{Cntrl}:*?\"<>|]", "_").trim();
-        String base = isLua(name) ? name.substring(0, name.length() - 4) : name, extension = name.substring(base.length());
+        String base = isLua(name) || isTxt(name) ? name.substring(0, name.length() - 4) : name, extension = name.substring(base.length());
         while (base.startsWith(".")) base = base.substring(1);
         if (base.trim().isEmpty()) base = "script";
         // 255 bytes is the file system limit; leave room for " (99)".
@@ -68,9 +88,39 @@ final class ScriptStore {
     /** "name (2).lua", next free number. */
     static File freeName(File folder, String name) {
         File file = new File(folder, name);
-        String base = name.substring(0, name.length() - 4), extension = name.substring(name.length() - 4);
+        int dot = name.lastIndexOf('.'); if (dot <= 0) dot = name.length();
+        String base = name.substring(0, dot), extension = name.substring(dot);
         for (int n = 2; file.exists(); n++) file = new File(folder, base + " (" + n + ")" + extension);
         return file;
+    }
+
+    /** Renames a file and its unsaved changes; never over another file. Without an extension the current one stays. Returns the final name. */
+    static String rename(File drafts, File file, String typed) throws IOException {
+        String old = file.getName(), wanted = typed.trim(); int dot = old.lastIndexOf('.');
+        if (wanted.isEmpty()) throw new IOException("empty name");
+        if (wanted.indexOf('.') < 0 && dot > 0) wanted += old.substring(dot);
+        // The dialog selects the name without its extension; typing a whole "x.lua" there would give "x.lua.lua".
+        for (String twice : new String[]{".lua", ".txt"}) if (wanted.toLowerCase(Locale.ROOT).endsWith(twice + twice)) wanted = wanted.substring(0, wanted.length() - 4);
+        String name = safeName(wanted);
+        if (name.equals(old)) return old;
+        String[] names = file.getParentFile().list();
+        if (names == null) throw new IOException("folder unavailable");
+        // Phone storage ignores case, so "A.lua" and "a.lua" are the same place.
+        for (String other : names) if (other.equalsIgnoreCase(name) && !other.equals(old)) throw new NameTaken();
+        move(file, new File(file.getParentFile(), name));
+        removeDraft(drafts, name);
+        //noinspection ResultOfMethodCallIgnored
+        draftFile(drafts, old).renameTo(draftFile(drafts, name));
+        return name;
+    }
+
+    /** Copy to a place on the phone chosen by the person. */
+    static void export(android.content.ContentResolver resolver, File file, android.net.Uri target) throws IOException {
+        try (InputStream input = new FileInputStream(file); OutputStream output = resolver.openOutputStream(target, "wt")) {
+            if (output == null) throw new IOException("no stream");
+            byte[] buffer = new byte[16 * 1024]; int read; while ((read = input.read(buffer)) > 0) output.write(buffer, 0, read);
+            output.flush();
+        }
     }
 
     static File temp(File folder) throws IOException { return File.createTempFile(TEMP_PREFIX, TEMP_SUFFIX, folder); }

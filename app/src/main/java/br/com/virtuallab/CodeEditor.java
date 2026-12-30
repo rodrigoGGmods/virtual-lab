@@ -13,7 +13,7 @@ import android.widget.OverScroller;
 import java.util.Arrays;
 import java.util.concurrent.*;
 
-/** Lua text area with line numbers, colors, undo and momentum scrolling. Starts read-only. DESIGN.md "Scripts, editor .lua e um aviso por vez". */
+/** Lua or plain text area with line numbers, colors, undo and momentum scrolling. Starts read-only. DESIGN.md "Scripts, editor .lua e um aviso por vez". */
 final class CodeEditor extends EditText {
     interface Listener { void onTextEdited(); void onSaveShortcut(); }
 
@@ -24,6 +24,7 @@ final class CodeEditor extends EditText {
         @Override public void updateDrawState(TextPaint paint) { paint.setColor(color); if (strong) paint.setFakeBoldText(true); }
     }
 
+    private final boolean lua;
     private static final int MARGIN_LINES = 60;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -41,8 +42,8 @@ final class CodeEditor extends EditText {
     private int changeStart; private String changeBefore = "";
     private final Runnable scan = this::scanNow;
 
-    CodeEditor(Context context) {
-        super(context);
+    CodeEditor(Context context, boolean lua) {
+        super(context); this.lua = lua;
         setSaveEnabled(false); // up to 256 KB: the state bundle would overflow; the activity keeps a draft
         setBackgroundColor(UiTheme.BACKGROUND); setTextColor(UiTheme.TEXT); setHighlightColor(UiTheme.SYNTAX_SELECTION);
         setTypeface(Typeface.MONOSPACE); setTextSize(14); setLineSpacing(0, 1.3f); setFontFeatureSettings("liga 0, calt 0");
@@ -81,11 +82,12 @@ final class CodeEditor extends EditText {
     /** Replaces everything; not an undo step. */
     void load(String text) {
         applying = true;
-        highlight = !LuaHighlighter.longLines(text);
+        highlight = lua && !LuaHighlighter.longLines(text);
         setText(text, BufferType.EDITABLE); setSelection(0);
         applying = false;
     }
-    boolean highlighted() { return highlight; }
+    /** Lua shown without colors because of its long lines. */
+    boolean colorsOff() { return lua && !highlight; }
     /** Current text, already as a String. */
     String content() { return content; }
     boolean editing() { return editing; }
@@ -126,8 +128,8 @@ final class CodeEditor extends EditText {
     void close() { worker.shutdownNow(); main.removeCallbacksAndMessages(null); }
 
     private void changed(Editable text) {
-        // Enter repeats the indentation of the line above.
-        if (!applying && editing && changeBefore.isEmpty() && changeStart < text.length() && text.length() == content.length() + 1 && text.charAt(changeStart) == '\n') {
+        // Enter repeats the indentation of the line above. Not in text files: a script may read those spaces.
+        if (lua && !applying && editing && changeBefore.isEmpty() && changeStart < text.length() && text.length() == content.length() + 1 && text.charAt(changeStart) == '\n') {
             int start = changeStart; while (start > 0 && text.charAt(start - 1) != '\n') start--;
             int end = start; while (end < changeStart && (text.charAt(end) == ' ' || text.charAt(end) == '\t')) end++;
             if (end > start) { content = text.toString(); int at = changeStart + 1; text.insert(at, text.subSequence(start, end).toString()); return; }

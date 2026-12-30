@@ -20,9 +20,9 @@ import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Lua scripts available to GameGuardian inside the virtual space. Layout and copy follow DESIGN.md "Scripts, editor .lua e um aviso por vez". */
+/** The Scripts folder of the virtual space in two tabs: Lua, and everything else. Layout and copy follow DESIGN.md "Scripts, editor .lua e um aviso por vez". */
 public final class ScriptsActivity extends Activity {
-    private static final int IMPORT = 1, EDIT = 2;
+    private static final int IMPORT = 1, EDIT = 2, EXPORT = 3;
     /** A copied file whose name is taken by a different script. */
     private static final class Conflict { final File temp; final String name; Conflict(File temp, String name) { this.temp = temp; this.name = name; } }
 
@@ -30,24 +30,34 @@ public final class ScriptsActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private Button importButton, retry;
     private ProgressBar progress;
-    private TextView status, listTitle, count;
-    private LinearLayout failures, list;
-    private boolean importing, loaded;
+    private TextView status, listTitle, path;
+    private LinearLayout root, header, tabs, where, failures, list;
+    private Button luaTab, txtTab;
+    private ScrollView scroll;
+    private boolean importing, loaded, txt;
+    private List<ScriptStore.Script> scripts = new ArrayList<>();
+    private int folders;
+    private String guestPath = "";
+    /** File waiting for the place on the phone the person is choosing. */
+    private String exporting;
     /** Conflicts still waiting for the dialog's answer. */
     private List<Conflict> pending;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        if (state != null) { txt = state.getBoolean("txt"); exporting = state.getString("exporting"); }
+        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         UiTheme.screen(this, root);
-        LinearLayout header = new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL); header.setPadding(dp(8), dp(4), dp(20), dp(4));
+        header = new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL); header.setPadding(dp(8), dp(4), dp(20), dp(4));
         Button back = new Button(this); back.setText(R.string.back); UiTheme.button(back, UiTheme.QUIET); back.setOnClickListener(v -> finish());
         header.addView(back, new LinearLayout.LayoutParams(-2, -2));
         TextView title = new TextView(this); title.setText(R.string.scripts); UiTheme.text(title, 20, UiTheme.TEXT, true);
         LinearLayout.LayoutParams titleLayout = new LinearLayout.LayoutParams(0, -2, 1); titleLayout.leftMargin = dp(8); header.addView(title, titleLayout);
         root.addView(header);
+        tabs = new LinearLayout(this); tabs.setBackground(UiTheme.shape(this, UiTheme.SURFACE, 13, false)); tabs.setPadding(dp(4), dp(4), dp(4), dp(4));
+        luaTab = tab(false); txtTab = tab(true);
 
-        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        scroll = new ScrollView(this); scroll.setFillViewport(true); root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout content = new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL); content.setPadding(dp(20), 0, dp(20), dp(24)); scroll.addView(content);
         importButton = new Button(this); importButton.setText(R.string.scripts_import); UiTheme.button(importButton, UiTheme.PRIMARY);
         importButton.setContentDescription(getString(R.string.scripts_import_desc)); importButton.setOnClickListener(v -> pick());
@@ -60,16 +70,37 @@ public final class ScriptsActivity extends Activity {
         failures = new LinearLayout(this); failures.setOrientation(LinearLayout.VERTICAL); content.addView(failures);
         retry = new Button(this); retry.setText(R.string.retry); UiTheme.button(retry, UiTheme.SECONDARY); retry.setOnClickListener(v -> reload(true)); content.addView(retry, layout(-1, 8));
 
-        LinearLayout where = card(content, 14, 14); where.setPadding(dp(16), dp(14), dp(16), dp(14));
+        where = card(content, 14, 14); where.setPadding(dp(16), dp(14), dp(16), dp(14));
         text(where, getString(R.string.scripts_where_title), 16, UiTheme.TEXT, true, 0);
         text(where, getString(R.string.scripts_where_text), 14, UiTheme.MUTED, false, 6);
-        TextView path = text(where, ScriptStore.GUEST_PATH, 14, UiTheme.TEXT, false, 8); path.setTypeface(Typeface.MONOSPACE); path.setTextIsSelectable(true);
+        path = text(where, "", 14, UiTheme.TEXT, false, 8); path.setTypeface(Typeface.MONOSPACE); path.setTextIsSelectable(true);
         text(where, getString(R.string.scripts_where_long), 13, UiTheme.MUTED, false, 6);
 
         listTitle = text(content, getString(R.string.scripts_list_title), 20, UiTheme.TEXT, true, 4);
-        count = text(content, "", 14, UiTheme.MUTED, false, 4);
         list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); content.addView(list, layout(-1, 12));
-        setContentView(root); say("", 0); retry.setVisibility(View.GONE);
+        arrange(); setContentView(root); say("", 0); retry.setVisibility(View.GONE); select(txt);
+    }
+
+    private Button tab(boolean value) {
+        Button tab = new Button(this); UiTheme.button(tab, UiTheme.TAB); tab.setOnClickListener(v -> { if (txt != value) { select(value); scroll.scrollTo(0, 0); } });
+        tab.setText(getString(value ? R.string.scripts_tab_txt : R.string.scripts_tab_lua, 0)); tabs.addView(tab, new LinearLayout.LayoutParams(0, -2, 1)); return tab;
+    }
+    /** Portrait: tabs under the title. Landscape: beside it, leaving the height to the list. */
+    private void arrange() {
+        if (tabs.getParent() != null) ((ViewGroup) tabs.getParent()).removeView(tabs);
+        android.content.res.Configuration configuration = getResources().getConfiguration();
+        if (configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && configuration.fontScale <= 1.25f) { header.addView(tabs, new LinearLayout.LayoutParams(dp(280), -2)); return; }
+        LinearLayout.LayoutParams own = new LinearLayout.LayoutParams(-1, -2); own.setMargins(dp(20), dp(4), dp(20), dp(8)); root.addView(tabs, 1, own);
+    }
+    @Override public void onConfigurationChanged(android.content.res.Configuration configuration) { super.onConfigurationChanged(configuration); if (tabs != null) arrange(); }
+    @Override protected void onSaveInstanceState(Bundle state) { super.onSaveInstanceState(state); state.putBoolean("txt", txt); state.putString("exporting", exporting); }
+
+    /** Shows one tab with what was already read. */
+    private void select(boolean value) {
+        txt = value; luaTab.setSelected(!txt); txtTab.setSelected(txt);
+        listTitle.setText(txt ? R.string.scripts_txt_title : R.string.scripts_list_title);
+        listTitle.setLayoutParams(layout(-1, txt ? 20 : 4)); // without the path card the title needs its own space
+        if (loaded) show();
     }
 
     @Override protected void onResume() { super.onResume(); if (!importing && pending == null) reload(!loaded); }
@@ -84,23 +115,26 @@ public final class ScriptsActivity extends Activity {
         if (announce) { retry.setVisibility(View.GONE); say(getString(R.string.scripts_loading), UiTheme.MUTED); progress.setVisibility(View.VISIBLE); }
         run(() -> {
             try {
-                List<ScriptStore.Script> scripts = ScriptStore.list(ScriptStore.folder(this));
-                ui(() -> { if (announce) say("", 0); loaded = true; retry.setVisibility(View.GONE); if (!importing) importButton.setEnabled(true); show(scripts); });
+                File folder = ScriptStore.folder(this); List<ScriptStore.Script> found = ScriptStore.list(folder); int hidden = ScriptStore.folders(folder); String shown = ScriptStore.guestPath(this);
+                ui(() -> { scripts = found; folders = hidden; guestPath = shown; if (announce) say("", 0); loaded = true; retry.setVisibility(View.GONE); if (!importing) importButton.setEnabled(true); show(); });
             } catch (IOException error) {
                 ui(() -> { say(getString(R.string.scripts_folder_failed), UiTheme.DANGER); retry.setVisibility(View.VISIBLE); importButton.setEnabled(false);
-                    loaded = false; list.removeAllViews(); count.setText(""); });
+                    loaded = false; list.removeAllViews(); });
             }
         });
     }
 
-    private void show(List<ScriptStore.Script> scripts) {
-        list.removeAllViews();
-        count.setText(getResources().getQuantityString(R.plurals.scripts_count, scripts.size(), scripts.size()));
+    private void show() {
+        list.removeAllViews(); path.setText(guestPath);
+        List<ScriptStore.Script> scripts = new ArrayList<>(); for (ScriptStore.Script script : this.scripts) if (script.lua != txt) scripts.add(script);
+        int lua = txt ? this.scripts.size() - scripts.size() : scripts.size(), other = this.scripts.size() - lua;
+        luaTab.setText(getString(R.string.scripts_tab_lua, lua)); luaTab.setContentDescription(getString(R.string.scripts_tab_lua_desc, lua));
+        txtTab.setText(getString(R.string.scripts_tab_txt, other)); txtTab.setContentDescription(getString(R.string.scripts_tab_txt_desc, other));
+        where.setVisibility(txt ? View.GONE : View.VISIBLE); // GameGuardian only runs the .lua ones
         if (scripts.isEmpty()) {
-            LinearLayout empty = card(list, 0, 0); empty.setPadding(dp(20), dp(20), dp(20), dp(20)); empty.setBackground(UiTheme.shape(this, UiTheme.SURFACE, 20, false));
-            text(empty, getString(R.string.scripts_empty_title), 20, UiTheme.TEXT, true, 0);
-            text(empty, getString(R.string.scripts_empty_text), 14, UiTheme.MUTED, false, 8);
-            return;
+            LinearLayout empty = card(list, 0, 10); empty.setPadding(dp(20), dp(20), dp(20), dp(20)); empty.setBackground(UiTheme.shape(this, UiTheme.SURFACE, 20, false));
+            text(empty, getString(txt ? R.string.scripts_txt_empty_title : R.string.scripts_empty_title), 20, UiTheme.TEXT, true, 0);
+            text(empty, getString(txt ? R.string.scripts_txt_empty_text : R.string.scripts_empty_text), 14, UiTheme.MUTED, false, 8);
         }
         boolean stack = getResources().getConfiguration().fontScale > 1.25f;
         for (ScriptStore.Script script : scripts) {
@@ -108,23 +142,76 @@ public final class ScriptsActivity extends Activity {
             card.setGravity(stack ? Gravity.START : Gravity.CENTER_VERTICAL); card.setMinimumHeight(dp(72)); card.setPadding(dp(16), dp(12), dp(8), dp(12));
             card.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x1FFFFFFF), UiTheme.shape(this, UiTheme.SURFACE, 18, false), null));
             String details = Formatter.formatShortFileSize(this, script.size) + " · " + DateFormat.getDateFormat(this).format(new Date(script.modified))
-                + (script.compiled ? " · " + getString(R.string.scripts_compiled) : "");
+                + (script.binary ? " · " + getString(script.lua ? R.string.scripts_compiled : R.string.scripts_not_text) : "");
             LinearLayout names = new LinearLayout(this); names.setOrientation(LinearLayout.VERTICAL); names.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             text(names, script.name, 16, UiTheme.TEXT, true, 0); text(names, details, 13, UiTheme.MUTED, false, 4);
+            boolean tooLong = script.lua && ScriptStore.tooLong(guestPath, script.name);
+            if (tooLong) { text(names, getString(R.string.scripts_name_long), 13, UiTheme.WARNING, false, 4); details += ". " + getString(R.string.scripts_name_long); }
             card.addView(names, stack ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
-            Button delete = new Button(this); delete.setText(R.string.scripts_delete); UiTheme.button(delete, UiTheme.QUIET_DANGER);
-            delete.setContentDescription(getString(R.string.scripts_delete_desc, script.name)); delete.setOnClickListener(v -> confirmDelete(script));
-            card.addView(delete, new LinearLayout.LayoutParams(-2, -2));
+            Button options = new Button(this); options.setText(R.string.scripts_options); UiTheme.button(options, UiTheme.QUIET);
+            options.setContentDescription(getString(R.string.scripts_options_desc, script.name)); options.setOnClickListener(v -> options(script));
+            card.addView(options, new LinearLayout.LayoutParams(-2, -2));
             card.setContentDescription(getString(R.string.scripts_item_desc, script.name, details));
             card.setAccessibilityDelegate(new View.AccessibilityDelegate() {
                 @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) { super.onInitializeAccessibilityNodeInfo(host, info); info.setClassName(Button.class.getName()); }
             });
             card.setOnClickListener(v -> open(script));
         }
+        if (txt && folders > 0) text(list, getResources().getQuantityString(R.plurals.scripts_folders, folders, folders), 13, UiTheme.MUTED, false, 4);
+    }
+
+    private void options(ScriptStore.Script script) {
+        List<CharSequence> names = new ArrayList<>(); List<Runnable> actions = new ArrayList<>();
+        if (script.lua) { names.add(getString(R.string.scripts_copy_path)); actions.add(() -> copyPath(script)); }
+        names.add(getString(R.string.scripts_rename)); actions.add(() -> rename(script));
+        names.add(getString(R.string.editor_export)); actions.add(() -> export(script));
+        android.text.SpannableString delete = new android.text.SpannableString(getString(R.string.scripts_delete));
+        delete.setSpan(new android.text.style.ForegroundColorSpan(UiTheme.DANGER), 0, delete.length(), 0); names.add(delete); actions.add(() -> confirmDelete(script));
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(script.name).setItems(names.toArray(new CharSequence[0]), (d, which) -> actions.get(which).run())
+            .setNegativeButton(R.string.cancel, null).create();
+        dialog.show(); UiTheme.dialog(dialog);
+    }
+
+    /** Typing it by hand fails easily: the phone's keyboard turned "br" into "BR" in a real test. */
+    private void copyPath(ScriptStore.Script script) {
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        clipboard.setPrimaryClip(ClipData.newPlainText(script.name, guestPath + "/" + script.name)); say(getString(R.string.scripts_path_copied), UiTheme.SUCCESS);
+    }
+
+    private void rename(ScriptStore.Script script) {
+        EditText field = new EditText(this); UiTheme.text(field, 16, UiTheme.TEXT, false); field.setText(script.name); field.setContentDescription(getString(R.string.scripts_rename));
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS); field.setBackgroundTintList(ColorStateList.valueOf(UiTheme.ACCENT));
+        int dot = script.name.lastIndexOf('.'); field.setSelection(0, dot > 0 ? dot : script.name.length());
+        FrameLayout frame = new FrameLayout(this); frame.setPadding(dp(20), dp(8), dp(20), 0); frame.addView(field);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.scripts_rename).setMessage(R.string.scripts_rename_hint).setView(frame)
+            .setPositiveButton(R.string.scripts_rename, null).setNegativeButton(R.string.cancel, null).create();
+        if (dialog.getWindow() != null) dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        dialog.show(); UiTheme.dialog(dialog); field.requestFocus();
+        // Its own listener: a refused name keeps the dialog and what was typed.
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> { String typed = field.getText().toString();
+            if (typed.trim().isEmpty()) return;
+            run(() -> {
+                try { String name = ScriptStore.rename(getFilesDir(), script.file, typed); ui(() -> { dialog.dismiss(); say("", 0); txt = !ScriptStore.isLua(name); select(txt); reload(false); }); }
+                catch (ScriptStore.NameTaken taken) { ui(() -> { TextView message = dialog.findViewById(android.R.id.message); // Android's own error balloon covers the buttons
+                    if (message != null) { message.setText(R.string.scripts_rename_exists); message.setTextColor(UiTheme.DANGER); message.announceForAccessibility(message.getText()); } }); }
+                catch (IOException error) { ui(() -> { dialog.dismiss(); say(getString(R.string.scripts_rename_failed, script.name), UiTheme.DANGER); reload(false); }); }
+            }); });
+    }
+
+    private void export(ScriptStore.Script script) {
+        exporting = script.name;
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, script.name);
+        try { startActivityForResult(intent, EXPORT); } catch (ActivityNotFoundException error) { exporting = null; say(getString(R.string.file_picker_unavailable), UiTheme.DANGER); }
+    }
+    private void exportTo(String name, Uri target) {
+        run(() -> {
+            try { ScriptStore.export(getContentResolver(), new File(ScriptStore.folder(this), name), target); ui(() -> say(getString(R.string.editor_exported), UiTheme.SUCCESS)); }
+            catch (IOException | RuntimeException error) { ui(() -> say(getString(R.string.editor_export_failed), UiTheme.DANGER)); }
+        });
     }
 
     private void open(ScriptStore.Script script) {
-        if (script.compiled) { inform(R.string.scripts_binary_title, R.string.scripts_binary_text); return; }
+        if (script.binary) { inform(R.string.scripts_binary_title, R.string.scripts_binary_text); return; }
         if (script.size > ScriptStore.MAX_EDIT) { inform(R.string.scripts_large_title, R.string.scripts_large_text); return; }
         startActivityForResult(new Intent(this, ScriptEditorActivity.class).putExtra(ScriptEditorActivity.NAME, script.name), EDIT);
     }
@@ -160,6 +247,10 @@ public final class ScriptsActivity extends Activity {
             else if (reason == ScriptEditorActivity.REASON_LARGE) inform(R.string.scripts_large_title, R.string.scripts_large_text);
             else { loaded = true; say(getString(R.string.editor_open_failed, name), UiTheme.DANGER); }
         }
+        if (request == EXPORT) {
+            String name = exporting; exporting = null;
+            if (result == RESULT_OK && data != null && data.getData() != null && ScriptStore.isPlain(name)) exportTo(name, data.getData());
+        }
         if (request != IMPORT || result != RESULT_OK || data == null) return;
         List<Uri> uris = new ArrayList<>(); ClipData clip = data.getClipData();
         if (clip != null) for (int i = 0; i < clip.getItemCount(); i++) { if (clip.getItemAt(i).getUri() != null) uris.add(clip.getItemAt(i).getUri()); }
@@ -171,7 +262,7 @@ public final class ScriptsActivity extends Activity {
         if (importing) return;
         importing = true; importButton.setEnabled(false); progress.setVisibility(View.VISIBLE);
         run(() -> {
-            List<String> failed = new ArrayList<>(); List<Conflict> conflicts = new ArrayList<>(); Set<String> added = new HashSet<>(); int done = 0;
+            List<String> failed = new ArrayList<>(); List<Conflict> conflicts = new ArrayList<>(); Set<String> added = new HashSet<>(); int[] done = new int[2]; // .lua, .txt
             File folder = null;
             try { folder = ScriptStore.folder(this); ScriptStore.removeTemps(folder); } catch (IOException ignored) { }
             if (folder == null) { ui(() -> { importing = false; reload(true); }); return; }
@@ -180,27 +271,27 @@ public final class ScriptsActivity extends Activity {
                 String name = "?"; File temp = null;
                 try {
                     String raw = displayName(uris.get(i)); name = raw; name = ScriptStore.safeName(raw);
-                    if (!ScriptStore.isLua(name)) { failed.add(getString(R.string.scripts_reason, name, getString(R.string.scripts_reason_not_lua))); continue; }
+                    int kind = ScriptStore.isLua(name) ? 0 : 1;
+                    if (kind == 1 && !ScriptStore.isTxt(name)) { failed.add(getString(R.string.scripts_reason, name, getString(R.string.scripts_reason_not_lua))); continue; }
                     temp = ScriptStore.temp(folder);
                     try (InputStream input = getContentResolver().openInputStream(uris.get(i))) {
                         if (input == null) throw new IOException("no stream");
                         ScriptStore.copy(input, temp, ScriptStore.MAX_IMPORT);
                     }
                     File target = new File(folder, name);
-                    if (target.exists() && ScriptStore.same(target, temp)) { done++; }
+                    if (target.exists() && ScriptStore.same(target, temp)) { done[kind]++; }
                     // Two files of the same selection are both new: number the second.
-                    else if (added.contains(name.toLowerCase(Locale.ROOT))) { ScriptStore.move(temp, ScriptStore.freeName(folder, name)); done++; }
+                    else if (added.contains(name.toLowerCase(Locale.ROOT))) { ScriptStore.move(temp, ScriptStore.freeName(folder, name)); done[kind]++; }
                     else if (target.exists() || named(conflicts, name)) { conflicts.add(new Conflict(temp, name)); temp = null; }
-                    else { ScriptStore.move(temp, target); added.add(name.toLowerCase(Locale.ROOT)); done++; }
+                    else { ScriptStore.move(temp, target); added.add(name.toLowerCase(Locale.ROOT)); done[kind]++; }
                 } catch (Exception error) {
                     failed.add(getString(R.string.scripts_reason, name, getString(reason(error))));
                 } finally { //noinspection ResultOfMethodCallIgnored
                     if (temp != null) temp.delete(); }
             }
-            int finished = done;
             main.post(() -> {
                 if (isDestroyed()) { discard(conflicts); return; }
-                if (conflicts.isEmpty()) finishImport(finished, failed); else { pending = conflicts; askConflicts(conflicts, finished, failed); }
+                if (conflicts.isEmpty()) finishImport(done, failed); else { pending = conflicts; askConflicts(conflicts, done, failed); }
             });
         });
     }
@@ -209,7 +300,7 @@ public final class ScriptsActivity extends Activity {
     private static void discard(List<Conflict> conflicts) { //noinspection ResultOfMethodCallIgnored
         for (Conflict conflict : conflicts) conflict.temp.delete(); }
 
-    private void askConflicts(List<Conflict> conflicts, int done, List<String> failed) {
+    private void askConflicts(List<Conflict> conflicts, int[] done, List<String> failed) {
         progress.setVisibility(View.GONE); say("", 0);
         StringBuilder names = new StringBuilder(); int shown = Math.min(5, conflicts.size());
         for (int i = 0; i < shown; i++) { if (i > 0) names.append('\n'); names.append(conflicts.get(i).name); }
@@ -223,25 +314,28 @@ public final class ScriptsActivity extends Activity {
             .setOnCancelListener(d -> skip(conflicts, done, failed)).create();
         dialog.show(); UiTheme.dialog(dialog); dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(UiTheme.DANGER);
     }
-    private void skip(List<Conflict> conflicts, int done, List<String> failed) { pending = null; run(() -> discard(conflicts)); finishImport(done, failed); }
-    private void resolve(List<Conflict> conflicts, boolean replace, int done, List<String> failed) {
+    private void skip(List<Conflict> conflicts, int[] done, List<String> failed) { pending = null; run(() -> discard(conflicts)); finishImport(done, failed); }
+    private void resolve(List<Conflict> conflicts, boolean replace, int[] done, List<String> failed) {
         pending = null;
         run(() -> {
-            int added = 0; Set<String> replaced = new HashSet<>();
+            Set<String> replaced = new HashSet<>();
             for (Conflict conflict : conflicts) {
                 try {
                     File target = new File(conflict.temp.getParentFile(), conflict.name);
                     if (!replace || !replaced.add(conflict.name.toLowerCase(Locale.ROOT))) target = ScriptStore.freeName(conflict.temp.getParentFile(), conflict.name);
-                    ScriptStore.move(conflict.temp, target); ScriptStore.removeDraft(getFilesDir(), target.getName()); added++;
+                    ScriptStore.move(conflict.temp, target); ScriptStore.removeDraft(getFilesDir(), target.getName()); done[ScriptStore.isLua(conflict.name) ? 0 : 1]++;
                 } catch (IOException error) { failed.add(getString(R.string.scripts_reason, conflict.name, getString(reason(error)))); }
             }
-            discard(conflicts); int total = done + added; ui(() -> finishImport(total, failed));
+            discard(conflicts); ui(() -> finishImport(done, failed));
         });
     }
 
-    private void finishImport(int done, List<String> failed) {
+    private void finishImport(int[] done, List<String> failed) {
         importing = false; importButton.setEnabled(true);
-        say(done > 0 ? getResources().getQuantityString(R.plurals.scripts_imported, done, done) : "", UiTheme.SUCCESS);
+        int total = done[0] + done[1];
+        say(total == 0 ? "" : getResources().getQuantityString(R.plurals.scripts_imported, total, total)
+            + (done[0] > 0 && done[1] > 0 ? " " + getString(R.string.scripts_imported_split, done[0], done[1]) : ""), UiTheme.SUCCESS);
+        if (total > 0 && done[txt ? 1 : 0] == 0) select(!txt); // nothing arrived in this tab: show where it went
         for (String line : failed) { TextView view = text(failures, line, 14, UiTheme.DANGER, false, 8); view.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); }
         reload(false);
     }

@@ -159,33 +159,29 @@
     <string name="scripts">Scripts</string>
     <string name="scripts_open_desc">GameGuardian scripts. Import, view and edit.</string>
     <string name="back">Back</string>
-    <string name="scripts_import">Import scripts</string>
-    <string name="scripts_import_desc">Import .lua scripts from the phone. Opens the file picker.</string>
+    <string name="scripts_import">Import files</string>
+    <string name="scripts_import_desc">Import .lua and .txt files from the phone. Opens the file picker.</string>
     <string name="scripts_where_title">Where to find them in GameGuardian</string>
-    <string name="scripts_where_text">In GameGuardian, choose to run a script and look for the Scripts folder at this path:</string>
-    <string name="scripts_where_long">If a long path appears, it is the same folder. It ends in storage/emulated/0/Scripts.</string>
+    <string name="scripts_where_text">In GameGuardian, scripts are in this folder. Under Options, copy a script\'s full path.</string>
+    <string name="scripts_where_long">If GameGuardian shows an old path, delete it and use the new one.</string>
     <string name="scripts_list_title">Your scripts</string>
-    <plurals name="scripts_count">
-        <item quantity="one">%d script</item>
-        <item quantity="other">%d scripts</item>
-    </plurals>
     <string name="scripts_loading">Loading scripts…</string>
     <string name="scripts_empty_title">No scripts imported</string>
     <string name="scripts_empty_text">GameGuardian cannot see the phone\'s files from inside the virtual space. Import the .lua scripts to use them here. The originals do not change.</string>
     <string name="scripts_importing">Importing %1$d of %2$d…</string>
     <plurals name="scripts_imported">
-        <item quantity="one">%d script imported.</item>
-        <item quantity="other">%d scripts imported.</item>
+        <item quantity="one">%d file imported.</item>
+        <item quantity="other">%d files imported.</item>
     </plurals>
     <string name="scripts_reason">%1$s: %2$s</string>
-    <string name="scripts_reason_not_lua">not a .lua file.</string>
+    <string name="scripts_reason_not_lua">not a .lua or .txt file.</string>
     <string name="scripts_reason_too_big">over the 20 MB limit.</string>
     <string name="scripts_reason_read">the file could not be read or saved.</string>
     <string name="scripts_reason_space">the phone has no free space.</string>
     <string name="scripts_folder_failed">Could not open the scripts folder.</string>
     <plurals name="scripts_conflict_title">
-        <item quantity="one">A script with this name already exists</item>
-        <item quantity="other">%d scripts with these names already exist</item>
+        <item quantity="one">A file with this name already exists</item>
+        <item quantity="other">%d files with these names already exist</item>
     </plurals>
     <plurals name="scripts_conflict_more">
         <item quantity="one">and %d more</item>
@@ -196,17 +192,16 @@
     <string name="scripts_replace">Replace</string>
     <string name="scripts_skip">Skip duplicates</string>
     <string name="scripts_compiled">Compiled</string>
-    <string name="scripts_item_desc">Open script %1$s, %2$s</string>
+    <string name="scripts_item_desc">Open %1$s, %2$s</string>
     <string name="scripts_delete">Delete</string>
-    <string name="scripts_delete_desc">Delete script %1$s</string>
     <string name="scripts_delete_title">Delete %1$s?</string>
-    <string name="scripts_delete_message">The script will be deleted from the virtual space, with the changes made here. The original file on the phone does not change.</string>
+    <string name="scripts_delete_message">The file will be deleted from the virtual space. If you imported it, the original on the phone does not change.</string>
     <string name="scripts_deleted">%1$s was deleted.</string>
     <string name="scripts_delete_failed">Could not delete %1$s.</string>
-    <string name="scripts_binary_title">This script cannot be edited</string>
-    <string name="scripts_binary_text">The file is compiled or is not text, so there is no code to show. It stays in the Scripts folder for GameGuardian.</string>
-    <string name="scripts_large_title">Script too large for the editor</string>
-    <string name="scripts_large_text">The editor opens scripts up to 256 KB. The file stays in the Scripts folder for GameGuardian.</string>
+    <string name="scripts_binary_title">This file cannot be edited</string>
+    <string name="scripts_binary_text">It is compiled or is not text the editor can open. It stays in the Scripts folder.</string>
+    <string name="scripts_large_title">File too large for the editor</string>
+    <string name="scripts_large_text">The editor opens up to 256 KB. To view the file, use Export under Options.</string>
     <string name="editor_open_failed">Could not open %1$s.</string>
     <string name="editor_edit">Edit</string>
     <string name="editor_save">Save</string>
@@ -214,7 +209,7 @@
     <string name="editor_redo">Redo</string>
     <string name="editor_wrap">Wrap lines</string>
     <string name="editor_export">Export</string>
-    <string name="editor_export_desc">Export a copy of the script to the phone</string>
+    <string name="editor_export_desc">Export a copy to the phone</string>
     <string name="editor_code_desc">Code of script %1$s</string>
     <string name="editor_reading">Read only</string>
     <string name="editor_editing">Editing</string>
@@ -227,7 +222,7 @@
     <string name="editor_recovered">We recovered changes that had not been saved. Tap Save to keep them.</string>
     <string name="editor_encoding">This file is not in UTF-8. It opens read only, so no characters are changed.</string>
     <string name="editor_changed_title">The file changed outside the editor</string>
-    <string name="editor_changed_message">Another app changed or deleted this script after you opened it. Replace saves the version on this screen.</string>
+    <string name="editor_changed_message">The file was changed or deleted after you opened it. Replace saves the text on this screen. Open new version discards your changes.</string>
     <string name="editor_exit_title">Save changes?</string>
     <string name="editor_exit_message">%1$s has changes that are not saved yet.</string>
     <string name="editor_discard">Discard</string>
@@ -235,4 +230,32 @@
     <string name="editor_exported">Copy saved to the phone.</string>
     <string name="editor_export_failed">Could not save the copy to the phone.</string>
     <string name="gg_space_notice">GameGuardian may warn that this virtual space is not optimized. The warning is from GameGuardian, and Virtual GG cannot remove it. You can continue, but some features may not work.</string>
+    <!-- 0.22.0: Lua and Txt tabs, options -->
+    <string name="scripts_tab_lua">Lua (%d)</string>
+    <string name="scripts_tab_txt">Txt (%d)</string>
+    <string name="scripts_imported_split">Lua: %1$d · Txt: %2$d</string>
+    <string name="scripts_tab_lua_desc">.lua files: %d</string>
+    <string name="scripts_tab_txt_desc">.txt and other files: %d</string>
+    <string name="scripts_txt_title">.txt and other files</string>
+    <string name="scripts_txt_empty_title">No files here</string>
+    <string name="scripts_txt_empty_text">Files that scripts save in the Scripts folder appear here. You can also import .txt files.</string>
+    <string name="scripts_options">Options</string>
+    <string name="scripts_options_desc">Options for %1$s</string>
+    <string name="scripts_copy_path">Copy path</string>
+    <string name="scripts_path_copied">Path copied.</string>
+    <string name="scripts_rename">Rename</string>
+    <string name="scripts_rename_hint">If a script uses this file by name, it may no longer find it.</string>
+    <string name="scripts_rename_exists">A file with this name already exists.</string>
+    <string name="scripts_rename_failed">Could not rename %1$s.</string>
+    <string name="scripts_name_long">Name too long for GameGuardian. Rename it.</string>
+    <string name="scripts_not_text">Not text</string>
+    <string name="editor_too_large">The text is over 256 KB. Shorten it to save.</string>
+    <string name="editor_text_desc">Text of %1$s</string>
+    <string name="editor_saved_hint_text">If a script saves this file again, your changes may be lost.</string>
+    <string name="editor_reloaded">The file changed. This is the new version.</string>
+    <string name="editor_open_new">Open new version</string>
+    <plurals name="scripts_folders">
+        <item quantity="one">%d folder is not listed.</item>
+        <item quantity="other">%d folders are not listed.</item>
+    </plurals>
 </resources>

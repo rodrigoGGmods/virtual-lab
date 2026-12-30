@@ -53,6 +53,13 @@ public final class ProbeActivity extends Activity {
             catch (android.content.ActivityNotFoundException e) { return "caught"; } });
         // GameGuardian looks for scripts by these paths.
         check("script", () -> script("/sdcard") + " " + script(android.os.Environment.getExternalStorageDirectory().getPath()) + " " + script("/storage/emulated/0"));
+        // GameGuardian also asks what a path is, by every name the phone's storage has.
+        check("attributes", () -> { StringBuilder all = new StringBuilder();
+            for (String root : new String[]{"/sdcard", "/storage/emulated/0", android.os.Environment.getExternalStorageDirectory().getPath()}) {
+                File file = new File(root, "Scripts/vgg-check.lua"), folder = file.getParentFile();
+                all.append(file.isFile() && !file.isDirectory() && folder.isDirectory() && !folder.isFile() && !new File(folder, "none.lua").isFile() && folder.listFiles() != null ? "ok " : "WRONG ");
+            }
+            return all + (getFilesDir().isDirectory() && new File("/system/bin/sh").exists() ? "ok" : "WRONG"); });
         // The path GameGuardian is given must be short, work for native code too (a child process has no engine hooks) and take writes.
         check("storage", () -> {
             File root = android.os.Environment.getExternalStorageDirectory(), made = new File(root, "Scripts/vgg-dir/a");
@@ -87,6 +94,13 @@ public final class ProbeActivity extends Activity {
                 .send(this, 0, new Intent().putExtra("answer", "2").setData(Uri.parse("probe://back")));
             return "sent";
         }), 6000);
+    }
+
+    /** Android only lets the app on screen read the clipboard. */
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) check("paste", () -> { android.content.ClipData clip = ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip();
+            return clip == null ? "nothing" : String.valueOf(clip.getItemAt(0).getText()); });
     }
 
     /** Also called by SpaceChecks' twin for the phone, so both answers use the same words. */

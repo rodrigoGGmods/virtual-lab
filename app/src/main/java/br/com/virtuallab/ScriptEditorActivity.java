@@ -13,9 +13,10 @@ import android.widget.*;
 import java.io.*;
 import java.util.concurrent.*;
 
-/** Reads and edits one script of the Scripts folder. Layout and copy follow DESIGN.md "Scripts, editor .lua e um aviso por vez". */
+/** Reads and edits one file of the Scripts folder: Lua with colors, anything else as plain text. Layout and copy follow DESIGN.md "Scripts, editor .lua e um aviso por vez". */
 public final class ScriptEditorActivity extends Activity {
     static final String NAME = "name", REASON = "reason";
+    private static final String RELOADED = "reloaded";
     static final int FAILED = RESULT_FIRST_USER, REASON_BINARY = 1, REASON_LARGE = 2;
     private static final int EXPORT = 1;
 
@@ -26,7 +27,9 @@ public final class ScriptEditorActivity extends Activity {
     private ScriptStore.Document document;
     /** Text now on disk. */
     private String saved = "";
-    private boolean dirty, saving, savedNow, hinted, changing;
+    private boolean lua, started, dirty, saving, savedNow, hinted, changing;
+    /** Asked for while a save was running. */
+    private Runnable queued;
     private LinearLayout root, bars, names, tools, band;
     private HorizontalScrollView toolStrip;
     private Button back, action, undo, redo, wrap, export;
@@ -37,7 +40,8 @@ public final class ScriptEditorActivity extends Activity {
         super.onCreate(restored);
         name = getIntent().getStringExtra(NAME);
         try {
-            if (name == null || !name.equals(new File(name).getName()) || !ScriptStore.isLua(name)) throw new IOException("name");
+            if (!ScriptStore.isPlain(name)) throw new IOException("name");
+            lua = ScriptStore.isLua(name);
             file = new File(ScriptStore.folder(this), name);
         } catch (IOException error) { fail(0); return; }
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); UiTheme.screen(this, root);
@@ -59,7 +63,7 @@ public final class ScriptEditorActivity extends Activity {
         bandText = new TextView(this); UiTheme.text(bandText, 14, UiTheme.MUTED, false); bandText.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         band.addView(bandText, new LinearLayout.LayoutParams(0, -2, 1));
         band.addView(button(R.string.close, UiTheme.QUIET, v -> band.setVisibility(View.GONE))); root.addView(band);
-        code = new CodeEditor(this); code.setContentDescription(getString(R.string.editor_code_desc, name)); code.setVisibility(View.INVISIBLE);
+        code = new CodeEditor(this, lua); code.setContentDescription(getString(lua ? R.string.editor_code_desc : R.string.editor_text_desc, name)); code.setVisibility(View.INVISIBLE);
         code.setListener(new CodeEditor.Listener() {
             @Override public void onTextEdited() { if (!changing) edited(); }
             @Override public void onSaveShortcut() { save(null); }
@@ -67,7 +71,7 @@ public final class ScriptEditorActivity extends Activity {
         root.addView(code, new LinearLayout.LayoutParams(-1, 0, 1));
         arrange(); setContentView(root);
         SharedPreferences prefs = getSharedPreferences("editor", 0);
-        setWrap(prefs.getBoolean("wrap", getResources().getConfiguration().fontScale > 1.25f), false);
+        setWrap(prefs.getBoolean(lua ? "wrap" : "wrap_text", !lua || getResources().getConfiguration().fontScale > 1.25f), false);
         load();
     }
 
@@ -111,6 +115,8 @@ public final class ScriptEditorActivity extends Activity {
             document.digest = draft.baseDigest; // changed meanwhile? saving then asks first
             dirty = true; edit(false); message(R.string.editor_recovered, UiTheme.WARNING);
         } else if (!opened.utf8) { action.setVisibility(View.GONE); message(R.string.editor_encoding, UiTheme.WARNING); }
+        else if (getIntent().getBooleanExtra(RELOADED, false)) message(R.string.editor_reloaded, UiTheme.MUTED);
+        getIntent().removeExtra(RELOADED);
         render();
         title.post(() -> title.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED));
     }
@@ -131,38 +137,63 @@ public final class ScriptEditorActivity extends Activity {
         else if (dirty) { text = R.string.editor_unsaved; color = UiTheme.WARNING; }
         else if (savedNow) { text = R.string.editor_saved; color = UiTheme.SUCCESS; }
         else if (editing) text = R.string.editor_editing;
-        String shown = getString(text); if (document != null && !code.highlighted()) shown += " · " + getString(R.string.editor_no_highlight);
+        String shown = getString(text); if (document != null && code.colorsOff()) shown += " · " + getString(R.string.editor_no_highlight);
         if (!shown.contentEquals(state.getText())) state.setText(shown);
         state.setTextColor(color);
     }
 
     private void setWrap(boolean on, boolean remember) {
         wrap.setSelected(on); code.setWrap(on);
-        if (remember) getSharedPreferences("editor", 0).edit().putBoolean("wrap", on).apply();
+        if (remember) getSharedPreferences("editor", 0).edit().putBoolean(lua ? "wrap" : "wrap_text", on).apply();
     }
 
     private void save(Runnable then) { save(then, false); }
     private void save(Runnable then, boolean replace) {
+        if (saving && then != null) { queued = then; return; }
         if (document == null || saving || !dirty) return;
         saving = true; render(); String text = code.content(); ScriptStore.Document base = document;
         worker.execute(() -> {
             try {
-                String now = file.isFile() ? ScriptStore.digest(ScriptStore.read(file)) : "";
-                if (!replace && !now.equals(base.digest)) { ui(() -> { saving = false; render(); askReplace(then); }); return; }
-                byte[] data = ScriptStore.encode(text, base.crlf, base.bom); ScriptStore.write(file, data); ScriptStore.removeDraft(getFilesDir(), name);
+                byte[] data = ScriptStore.encode(text, base.crlf, base.bom);
+                if (data.length > ScriptStore.MAX_EDIT) { ui(() -> { stopped(); message(R.string.editor_too_large, UiTheme.DANGER); }); return; }
+                // When replacing, what is there no longer matters: it may even be too large to read.
+                if (!replace && !onDisk().equals(base.digest)) { ui(() -> { stopped(); askReplace(then); }); return; }
+                ScriptStore.write(file, data); ScriptStore.removeDraft(getFilesDir(), name);
                 String digest = ScriptStore.digest(data);
                 ui(() -> { saving = false; base.digest = digest; saved = text; dirty = !code.content().equals(saved); savedNow = !dirty;
                     if (band.getVisibility() == View.VISIBLE) band.setVisibility(View.GONE);
-                    if (!hinted) { hinted = true; message(R.string.editor_saved_hint, UiTheme.MUTED); }
-                    render(); if (then != null && !dirty) then.run(); });
-            } catch (ScriptStore.TooBig big) { ui(() -> { saving = false; render(); askReplace(then); });
-            } catch (IOException error) { ui(() -> { saving = false; render(); message(R.string.editor_save_failed, UiTheme.DANGER); }); }
+                    if (!hinted) { hinted = true; message(lua ? R.string.editor_saved_hint : R.string.editor_saved_hint_text, UiTheme.MUTED); }
+                    Runnable next = queued != null ? queued : then; queued = null; render();
+                    if (next != null) { if (dirty) save(next); else next.run(); } });
+            } catch (IOException error) { ui(() -> { stopped(); message(R.string.editor_save_failed, UiTheme.DANGER); }); }
         });
     }
+    private void stopped() { saving = false; queued = null; render(); }
+    /** What the file is now: "" when it is gone, never equal to what was opened when it is too large. */
+    private String onDisk() throws IOException {
+        if (!file.isFile()) return "";
+        try { return ScriptStore.digest(ScriptStore.read(file)); } catch (ScriptStore.TooBig big) { return "large"; }
+    }
     private void askReplace(Runnable then) {
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.editor_changed_title).setMessage(R.string.editor_changed_message)
-            .setPositiveButton(R.string.scripts_replace, (d, w) -> save(then, true)).setNegativeButton(R.string.cancel, null).create();
+        AlertDialog.Builder builder = new AlertDialog.Builder(this).setTitle(R.string.editor_changed_title).setMessage(R.string.editor_changed_message)
+            .setPositiveButton(R.string.scripts_replace, (d, w) -> save(then, true)).setNegativeButton(R.string.cancel, null);
+        if (file.isFile()) builder.setNeutralButton(R.string.editor_open_new, (d, w) -> { dirty = false; ScriptStore.removeDraft(getFilesDir(), name); reload(); });
+        AlertDialog dialog = builder.create();
         dialog.show(); UiTheme.dialog(dialog); dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(UiTheme.DANGER);
+    }
+    /** A new screen, not a new text in this one: undo steps of the old text do not fit the new one. */
+    private void reload() { getIntent().putExtra(RELOADED, true); recreate(); }
+
+    /** Back from GameGuardian: a script may have saved the file again. With changes pending, saving asks. */
+    @Override protected void onStart() {
+        super.onStart();
+        if (!started) { started = true; return; }
+        if (document == null || dirty || saving) return;
+        ScriptStore.Document shown = document; String digest = shown.digest;
+        worker.execute(() -> {
+            try { if (onDisk().equals(digest)) return; } catch (IOException error) { return; }
+            ui(() -> { if (!dirty && !saving && !isFinishing() && document == shown && digest.equals(shown.digest)) reload(); });
+        });
     }
 
     private void export() {
@@ -174,10 +205,8 @@ public final class ScriptEditorActivity extends Activity {
         if (request != EXPORT || result != RESULT_OK || data == null || data.getData() == null || file == null) return;
         Uri target = data.getData();
         worker.execute(() -> {
-            try (InputStream input = new FileInputStream(file); OutputStream output = getContentResolver().openOutputStream(target, "wt")) {
-                if (output == null) throw new IOException("no stream");
-                byte[] buffer = new byte[16 * 1024]; int read; while ((read = input.read(buffer)) > 0) output.write(buffer, 0, read);
-                output.flush(); ui(() -> message(R.string.editor_exported, UiTheme.SUCCESS));
+            try {
+                ScriptStore.export(getContentResolver(), file, target); ui(() -> message(R.string.editor_exported, UiTheme.SUCCESS));
             } catch (IOException | RuntimeException error) { ui(() -> message(R.string.editor_export_failed, UiTheme.DANGER)); }
         });
     }

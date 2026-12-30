@@ -851,3 +851,17 @@ Conferir no GameGuardian em português o nome real do comando antes de colocá-l
 - Não criar notificação, aba ou selo “novo” para Scripts.
 
 **Revisão obrigatória antes de aprovar**: capturas em 1,0 e 1,5 de Scripts vazio, com lista, importando, com falha parcial e repetidos; editor em leitura e edição, retrato e paisagem, com e sem teclado, com e sem quebra; diálogo de saída; tela inicial com cada aviso e com todos pendentes. Testar arquivo de 256 KB em celular real, CRLF, ISO-8859-1, compilado, giro durante a importação, app encerrado com mudanças pendentes e o GameGuardian achando e executando o script editado em `/sdcard/Scripts`. TalkBack em todo o fluxo.
+
+### Abas Lua e Txt, opções do arquivo e editor de texto (0.22.0)
+
+Especificação do agente de design a pedido do usuário (30/12/2026). Muda a seção da 0.21.0 onde houver diferença.
+
+- **Abas**: dois botões `UiTheme.TAB` de largura igual, em contêiner SURFACE raio 13, padding 4. Retrato: abaixo do título, fora da rolagem, margem lateral 20dp. Paisagem com fonte até 1,25: na linha do título, 280dp. A contagem fica no rótulo ("Lua (3)", "Txt (2)"); a linha de contagem saiu. Abre em Lua; giro e recriação mantêm a aba. Trocar de aba volta ao topo e não relê a pasta.
+- **Lua**: só `.lua`, sem diferenciar maiúsculas, com o cartão de caminho. **Txt**: todos os outros arquivos não ocultos, sem o cartão. Pastas não abrem; uma linha 13sp MUTED no fim diz quantas são.
+- **Importar**: `.lua` e `.txt`. Se nada entrou na aba atual, muda para a outra. Em importação mista, o resultado traz a divisão.
+- **Opções** (QUIET) no lugar de Excluir: Copiar caminho (só `.lua`), Renomear, Exportar, Excluir (DANGER).
+- **Caminho**: o cartão mostra o que o motor entrega ao GameGuardian (`ScriptStore.guestPath`), nunca um texto fixo. Nome que passa de 120 caracteres com a pasta: aviso WARNING no item. Não encurtar nomes sozinho.
+- **Renomear**: base do nome selecionada; sem extensão, mantém a original; nome existente é recusado no próprio diálogo.
+- **Editor de texto**: tudo que não é `.lua`. Sem cores, sem repetir indentação no Enter, quebra de linha ligada por padrão, em preferência separada. A dica ao salvar lembra que um script pode gravar por cima.
+- **Voltar ao editor**: se o arquivo mudou e não há mudanças pendentes, abre a versão nova com a faixa `editor_reloaded`. Com mudanças, não mexe; ao salvar, pergunta, com **Abrir versão nova** como opção neutra.
+- **Fora desta versão**: buscar no texto (candidata à próxima), abrir pastas, criar arquivo, duplicar, excluir em lote, salvar sozinho e botão Executar.

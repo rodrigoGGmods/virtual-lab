@@ -22,6 +22,58 @@ index 1613405..e862bc9 100644
      List<InstalledPackage> getInstalledPackagesAsUser(int userId);
      String[] getPackagesForUid(int uid, int userId);
  }
+diff --git a/Bcore/src/main/cpp/BoxCore.cpp b/Bcore/src/main/cpp/BoxCore.cpp
+index f03a2ef..5e5e67c 100644
+--- a/Bcore/src/main/cpp/BoxCore.cpp
++++ b/Bcore/src/main/cpp/BoxCore.cpp
+@@ -123,6 +123,10 @@ void enableIO(JNIEnv *env, jclass clazz) {
+     nativeHook(env);
+ }
+ 
++void enableFileAttributes(JNIEnv *env, jclass clazz) {
++    UnixFileSystemHook::hookAttributes(env);
++}
++
+ bool disableHiddenApi(JNIEnv *env, jclass clazz) {
+     ALOGD("set disableHiddenApi");
+     if(!disable_hidden_api(env)){
+@@ -148,6 +152,7 @@ static JNINativeMethod gMethods[] = {
+         {"allowInspection", "()Z",                                (void *) allowInspection},
+         {"addIORule",  "(Ljava/lang/String;Ljava/lang/String;)V", (void *) addIORule},
+         {"enableIO",   "()V",                                     (void *) enableIO},
++        {"enableFileAttributes", "()V",                           (void *) enableFileAttributes},
+         {"init",       "(I)V",                                    (void *) init},
+ };
+ 
+diff --git a/Bcore/src/main/cpp/Hook/UnixFileSystemHook.cpp b/Bcore/src/main/cpp/Hook/UnixFileSystemHook.cpp
+index 50962fc..7c5cbc3 100644
+--- a/Bcore/src/main/cpp/Hook/UnixFileSystemHook.cpp
++++ b/Bcore/src/main/cpp/Hook/UnixFileSystemHook.cpp
+@@ -68,6 +68,12 @@ HOOK_JNI(jboolean, getSpace0, JNIEnv *env, jobject obj, jobject file, jint t) {
+     return orig_getSpace0(env, obj, redirect, t);
+ }
+ 
++// Virtual GG: File.isFile() and isDirectory(). Off for games, as upstream left it; GameGuardian asks it for "/sdcard/..." paths.
++void UnixFileSystemHook::hookAttributes(JNIEnv *env) {
++    JniHook::HookJniFun(env, "java/io/UnixFileSystem", "getBooleanAttributes0", "(Ljava/lang/String;)I",
++                        (void *) new_getBooleanAttributes0, (void **) (&orig_getBooleanAttributes0), false);
++}
++
+ void UnixFileSystemHook::init(JNIEnv *env) {
+     const char *className = "java/io/UnixFileSystem";
+     
+diff --git a/Bcore/src/main/cpp/Hook/UnixFileSystemHook.h b/Bcore/src/main/cpp/Hook/UnixFileSystemHook.h
+index 8e6a2d1..df0e01c 100644
+--- a/Bcore/src/main/cpp/Hook/UnixFileSystemHook.h
++++ b/Bcore/src/main/cpp/Hook/UnixFileSystemHook.h
+@@ -11,6 +11,7 @@
+ class UnixFileSystemHook : public BaseHook {
+ public:
+     static void init(JNIEnv *env);
++    static void hookAttributes(JNIEnv *env);
+ };
+ 
+ 
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java b/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java
 index d0de2dc..c9ea9c9 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java
@@ -345,7 +397,7 @@ index abeb45b..aea2e12 100644
          return true;
      }
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/IOCore.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/IOCore.java
-index bf4d3ed..1058350 100644
+index bf4d3ed..d16d1aa 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/core/IOCore.java
 +++ b/Bcore/src/main/java/top/niunaijun/blackbox/core/IOCore.java
 @@ -131,7 +131,8 @@ public class IOCore {
@@ -358,6 +410,32 @@ index bf4d3ed..1058350 100644
                  File external = BEnvironment.getExternalUserDir(BlackBoxCore.getUserId());
  
                  
+@@ -155,6 +156,11 @@ public class IOCore {
+             get().addBlackRedirect(s);
+         }
+         NativeCore.enableIO();
++        try {
++            if (top.niunaijun.blackbox.fake.service.IStorageManagerProxy.isShortPathGuest()) NativeCore.enableFileAttributes();
++        } catch (Throwable e) {
++            android.util.Log.w("IOCore", "file attributes", e);
++        }
+     }
+ 
+     private void hideRoot(Map<String, String> rule) {
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/NativeCore.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/NativeCore.java
+index 499d8e4..e9551ac 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/core/NativeCore.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/core/NativeCore.java
+@@ -32,6 +32,9 @@ public class NativeCore {
+ 
+     public static native void enableIO();
+ 
++    /** Virtual GG: also redirects File.isFile() and isDirectory(). */
++    public static native void enableFileAttributes();
++
+     public static native void addIORule(String targetPath, String relocatePath);
+ 
+     public static native void hideXposed();
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/env/BEnvironment.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/env/BEnvironment.java
 index a40e626..2bed33f 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/core/env/BEnvironment.java
@@ -3201,7 +3279,7 @@ index 517d9ff..f4d4bbf 100644
      }
  
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IStorageManagerProxy.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IStorageManagerProxy.java
-index 281ed3c..02e85d4 100644
+index 281ed3c..0827ded 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IStorageManagerProxy.java
 +++ b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IStorageManagerProxy.java
 @@ -8,8 +8,10 @@ import java.lang.reflect.Method;
@@ -3215,30 +3293,34 @@ index 281ed3c..02e85d4 100644
  import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
  import top.niunaijun.blackbox.fake.hook.MethodHook;
  import top.niunaijun.blackbox.fake.hook.ProxyMethod;
-@@ -43,6 +45,37 @@ public class IStorageManagerProxy extends BinderInvocationStub {
+@@ -43,6 +45,41 @@ public class IStorageManagerProxy extends BinderInvocationStub {
          return false;
      }
  
 +    private static volatile Boolean sShortPath;
 +
 +    /** Virtual GG: only for the guests the host asked for; every other guest keeps the usual path. */
++    public static boolean isShortPathGuest() {
++        Boolean wanted = sShortPath;
++        if (wanted != null) return wanted;
++        String packageName = BActivityThread.getAppPackageName();
++        if (packageName == null) return false;
++        android.content.pm.ApplicationInfo info = BlackBoxCore.getBPackageManager().getApplicationInfo(packageName, 0, BActivityThread.getUserId());
++        if (info == null) return false;
++        wanted = BlackBoxCore.get().useShortStoragePath(packageName, info.loadLabel(BlackBoxCore.getContext().getPackageManager()));
++        if (wanted) {
++            // Through the real path: Android refuses to create an app folder it does not recognise by the link.
++            java.io.File data = BEnvironment.getExternalDataDir(packageName, BActivityThread.getUserId());
++            top.niunaijun.blackbox.utils.FileUtils.mkdirs(new java.io.File(data, "files"));
++            top.niunaijun.blackbox.utils.FileUtils.mkdirs(new java.io.File(data, "cache"));
++        }
++        sShortPath = wanted;
++        return wanted;
++    }
++
 +    private static StorageVolume[] shortPath(StorageVolume[] volumes) {
 +        try {
-+            Boolean wanted = sShortPath;
-+            if (wanted == null) {
-+                String packageName = BActivityThread.getAppPackageName();
-+                if (packageName == null) return volumes;
-+                android.content.pm.PackageManager manager = BlackBoxCore.getContext().getPackageManager();
-+                android.content.pm.ApplicationInfo info = BlackBoxCore.getBPackageManager().getApplicationInfo(packageName, 0, BActivityThread.getUserId());
-+                if (info == null) return volumes;
-+                // Through the real path: Android refuses to create an app folder it does not recognise by the link.
-+                java.io.File data = BEnvironment.getExternalDataDir(packageName, BActivityThread.getUserId());
-+                top.niunaijun.blackbox.utils.FileUtils.mkdirs(new java.io.File(data, "files"));
-+                top.niunaijun.blackbox.utils.FileUtils.mkdirs(new java.io.File(data, "cache"));
-+                wanted = BlackBoxCore.get().useShortStoragePath(packageName, info.loadLabel(manager));
-+                sShortPath = wanted;
-+            }
-+            if (!wanted) return volumes;
++            if (!isShortPathGuest()) return volumes;
 +            java.io.File path = BEnvironment.getShortExternalUserDir(BActivityThread.getUserId());
 +            for (StorageVolume volume : volumes) {
 +                BRStorageVolume.get(volume)._set_mPath(path);
@@ -3253,7 +3335,7 @@ index 281ed3c..02e85d4 100644
      @ProxyMethod("getVolumeList")
      public static class GetVolumeList extends MethodHook {
          @Override
-@@ -52,7 +85,7 @@ public class IStorageManagerProxy extends BinderInvocationStub {
+@@ -52,7 +89,7 @@ public class IStorageManagerProxy extends BinderInvocationStub {
                  if (volumeList == null) {
                      return method.invoke(who, args);
                  }
@@ -3262,7 +3344,7 @@ index 281ed3c..02e85d4 100644
              }
              try {
                  int uid = (int) args[0];
-@@ -62,7 +95,7 @@ public class IStorageManagerProxy extends BinderInvocationStub {
+@@ -62,7 +99,7 @@ public class IStorageManagerProxy extends BinderInvocationStub {
                  if (volumeList == null) {
                      return method.invoke(who, args);
                  }

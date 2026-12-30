@@ -163,33 +163,29 @@
     <string name="scripts">Scripts</string>
     <string name="scripts_open_desc">Scripts do GameGuardian. Importar, ver e editar.</string>
     <string name="back">Voltar</string>
-    <string name="scripts_import">Importar scripts</string>
-    <string name="scripts_import_desc">Importar scripts .lua do celular. Abre o seletor de arquivos.</string>
+    <string name="scripts_import">Importar arquivos</string>
+    <string name="scripts_import_desc">Importar arquivos .lua e .txt do celular. Abre o seletor de arquivos.</string>
     <string name="scripts_where_title">Onde achar no GameGuardian</string>
-    <string name="scripts_where_text">No GameGuardian, escolha executar um script e procure a pasta Scripts neste caminho:</string>
-    <string name="scripts_where_long">Se aparecer um caminho longo, é a mesma pasta. Ele termina em storage/emulated/0/Scripts.</string>
+    <string name="scripts_where_text">No GameGuardian, os scripts ficam nesta pasta. Em Opções, copie o caminho completo de um script.</string>
+    <string name="scripts_where_long">Se o GameGuardian mostrar um caminho antigo, apague e use o novo.</string>
     <string name="scripts_list_title">Seus scripts</string>
-    <plurals name="scripts_count">
-        <item quantity="one">%d script</item>
-        <item quantity="other">%d scripts</item>
-    </plurals>
     <string name="scripts_loading">Carregando scripts…</string>
     <string name="scripts_empty_title">Nenhum script importado</string>
     <string name="scripts_empty_text">O GameGuardian não vê os arquivos do celular de dentro do espaço virtual. Importe os scripts .lua para usá-los aqui. Os originais não mudam.</string>
     <string name="scripts_importing">Importando %1$d de %2$d…</string>
     <plurals name="scripts_imported">
-        <item quantity="one">%d script importado.</item>
-        <item quantity="other">%d scripts importados.</item>
+        <item quantity="one">%d arquivo importado.</item>
+        <item quantity="other">%d arquivos importados.</item>
     </plurals>
     <string name="scripts_reason">%1$s: %2$s</string>
-    <string name="scripts_reason_not_lua">não é um arquivo .lua.</string>
+    <string name="scripts_reason_not_lua">não é um arquivo .lua nem .txt.</string>
     <string name="scripts_reason_too_big">passa do limite de 20 MB.</string>
     <string name="scripts_reason_read">não foi possível ler ou gravar o arquivo.</string>
     <string name="scripts_reason_space">não há espaço livre no celular.</string>
     <string name="scripts_folder_failed">Não foi possível abrir a pasta de scripts.</string>
     <plurals name="scripts_conflict_title">
-        <item quantity="one">Já existe um script com este nome</item>
-        <item quantity="other">Já existem %d scripts com estes nomes</item>
+        <item quantity="one">Já existe um arquivo com este nome</item>
+        <item quantity="other">Já existem %d arquivos com estes nomes</item>
     </plurals>
     <plurals name="scripts_conflict_more">
         <item quantity="one">e mais %d</item>
@@ -200,17 +196,16 @@
     <string name="scripts_replace">Substituir</string>
     <string name="scripts_skip">Pular repetidos</string>
     <string name="scripts_compiled">Compilado</string>
-    <string name="scripts_item_desc">Abrir o script %1$s, %2$s</string>
+    <string name="scripts_item_desc">Abrir %1$s, %2$s</string>
     <string name="scripts_delete">Excluir</string>
-    <string name="scripts_delete_desc">Excluir o script %1$s</string>
     <string name="scripts_delete_title">Excluir %1$s?</string>
-    <string name="scripts_delete_message">O script será apagado do espaço virtual, com as mudanças feitas aqui. O arquivo original no celular não muda.</string>
+    <string name="scripts_delete_message">O arquivo será apagado do espaço virtual. Se você o importou, o original no celular não muda.</string>
     <string name="scripts_deleted">%1$s foi excluído.</string>
     <string name="scripts_delete_failed">Não foi possível excluir %1$s.</string>
-    <string name="scripts_binary_title">Este script não pode ser editado</string>
-    <string name="scripts_binary_text">O arquivo está compilado ou não é texto, então não há código para mostrar. Ele continua na pasta Scripts para o GameGuardian.</string>
-    <string name="scripts_large_title">Script grande demais para o editor</string>
-    <string name="scripts_large_text">O editor abre scripts de até 256 KB. O arquivo continua na pasta Scripts para o GameGuardian.</string>
+    <string name="scripts_binary_title">Este arquivo não pode ser editado</string>
+    <string name="scripts_binary_text">Ele está compilado ou não é um texto que o editor abre. Continua na pasta Scripts.</string>
+    <string name="scripts_large_title">Arquivo grande demais para o editor</string>
+    <string name="scripts_large_text">O editor abre até 256 KB. Para ver o arquivo, use Exportar em Opções.</string>
     <string name="editor_open_failed">Não foi possível abrir %1$s.</string>
     <string name="editor_edit">Editar</string>
     <string name="editor_save">Salvar</string>
@@ -218,7 +213,7 @@
     <string name="editor_redo">Refazer</string>
     <string name="editor_wrap">Quebrar linhas</string>
     <string name="editor_export">Exportar</string>
-    <string name="editor_export_desc">Exportar uma cópia do script para o celular</string>
+    <string name="editor_export_desc">Exportar uma cópia para o celular</string>
     <string name="editor_code_desc">Código do script %1$s</string>
     <string name="editor_reading">Somente leitura</string>
     <string name="editor_editing">Editando</string>
@@ -231,7 +226,7 @@
     <string name="editor_recovered">Recuperamos mudanças que não tinham sido salvas. Toque em Salvar para manter.</string>
     <string name="editor_encoding">Este arquivo não está em UTF-8. Ele abre só para leitura, para não trocar caracteres.</string>
     <string name="editor_changed_title">O arquivo mudou fora do editor</string>
-    <string name="editor_changed_message">Outro app alterou ou apagou este script depois que você o abriu. Substituir grava a versão que está nesta tela.</string>
+    <string name="editor_changed_message">O arquivo foi alterado ou apagado depois que você o abriu. Substituir grava o texto desta tela. Abrir versão nova descarta suas mudanças.</string>
     <string name="editor_exit_title">Salvar as alterações?</string>
     <string name="editor_exit_message">%1$s tem mudanças que ainda não foram salvas.</string>
     <string name="editor_discard">Descartar</string>
@@ -239,4 +234,32 @@
     <string name="editor_exported">Cópia salva no celular.</string>
     <string name="editor_export_failed">Não foi possível salvar a cópia no celular.</string>
     <string name="gg_space_notice">O GameGuardian pode avisar que este espaço virtual não é otimizado. O aviso é do GameGuardian, e o Virtual GG não pode removê-lo. Você pode continuar, mas algumas funções podem não funcionar.</string>
+    <!-- 0.22.0: Lua and Txt tabs, options -->
+    <string name="scripts_tab_lua">Lua (%d)</string>
+    <string name="scripts_tab_txt">Txt (%d)</string>
+    <string name="scripts_imported_split">Lua: %1$d · Txt: %2$d</string>
+    <string name="scripts_tab_lua_desc">Arquivos .lua: %d</string>
+    <string name="scripts_tab_txt_desc">Arquivos .txt e outros: %d</string>
+    <string name="scripts_txt_title">Arquivos .txt e outros</string>
+    <string name="scripts_txt_empty_title">Nenhum arquivo aqui</string>
+    <string name="scripts_txt_empty_text">Os arquivos que os scripts gravam na pasta Scripts aparecem aqui. Você também pode importar .txt.</string>
+    <string name="scripts_options">Opções</string>
+    <string name="scripts_options_desc">Opções de %1$s</string>
+    <string name="scripts_copy_path">Copiar caminho</string>
+    <string name="scripts_path_copied">Caminho copiado.</string>
+    <string name="scripts_rename">Renomear</string>
+    <string name="scripts_rename_hint">Se um script usa este arquivo pelo nome, ele pode não achá-lo mais.</string>
+    <string name="scripts_rename_exists">Já existe um arquivo com este nome.</string>
+    <string name="scripts_rename_failed">Não foi possível renomear %1$s.</string>
+    <string name="scripts_name_long">Nome longo demais para o GameGuardian. Renomeie.</string>
+    <string name="scripts_not_text">Não é texto</string>
+    <string name="editor_too_large">O texto passou de 256 KB. Reduza para salvar.</string>
+    <string name="editor_text_desc">Texto de %1$s</string>
+    <string name="editor_saved_hint_text">Se um script gravar este arquivo de novo, suas mudanças podem ser perdidas.</string>
+    <string name="editor_reloaded">O arquivo mudou. Esta é a versão nova.</string>
+    <string name="editor_open_new">Abrir versão nova</string>
+    <plurals name="scripts_folders">
+        <item quantity="one">%d pasta não aparece na lista.</item>
+        <item quantity="other">%d pastas não aparecem na lista.</item>
+    </plurals>
 </resources>

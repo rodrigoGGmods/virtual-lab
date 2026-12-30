@@ -14,16 +14,17 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 
-/** -e step scripts: the editor on a real screen. Uses its own files and removes them. Screenshots go to files/script-checks. */
+/** -e step scripts: the Lua editor on a real screen; -e step files: text files and the two tabs. Uses its own files and removes them. Screenshots go to files/script-checks. */
 final class ScriptChecks {
-    private static final String NAME = "vgg-editor-check.lua", BIG = "vgg-editor-big.lua";
-    private final Instrumentation runner; private final StringBuilder output = new StringBuilder(); private int failures;
-    ScriptChecks(Instrumentation runner) { this.runner = runner; }
+    private static final String NAME = "vgg-editor-check.lua", BIG = "vgg-editor-big.lua", TEXT = "vgg-editor-check.txt", LONG = "vgg-um-nome-de-script-comprido-demais-para-caber-no-campo-do-gameguardian-102.lua";
+    private final Instrumentation runner; private final StringBuilder output = new StringBuilder(); private int failures; private final String step;
+    ScriptChecks(Instrumentation runner, String step) { this.runner = runner; this.step = step; }
 
     void run() {
         File folder = null; File files = runner.getTargetContext().getFilesDir();
         try {
             folder = ScriptStore.folder(runner.getTargetContext());
+            if (step.equals("files")) { text(folder, files); tabs(folder); return; }
             File file = new File(folder, NAME), big = new File(folder, BIG);
             String start = "local a = 1\r\nif a then\r\n    gg.toast(\"oi\")\r\nend\r\n";
             ScriptStore.write(file, start.getBytes(StandardCharsets.UTF_8)); ScriptStore.removeDraft(files, NAME);
@@ -70,17 +71,79 @@ final class ScriptChecks {
         } catch (Throwable error) { failures++; note("FAILED " + ErrorReport.stack(error)); }
         finally {
             //noinspection ResultOfMethodCallIgnored
-            if (folder != null) for (String name : new String[]{NAME, BIG}) { new File(folder, name).delete(); ScriptStore.removeDraft(files, name); }
+            if (folder != null) for (String name : new String[]{NAME, BIG, TEXT, LONG, "vgg-renamed.txt", "vgg-other.json"}) { new File(folder, name).delete(); ScriptStore.removeDraft(files, name); }
+            Bundle result = new Bundle();
+            result.putString(Instrumentation.REPORT_KEY_STREAMRESULT, "\n" + step + ": " + (failures == 0 ? "PASSED" : "FAILED") + "\n" + output);
+            runner.finish(failures == 0 ? -1 : 1, result);
         }
-        Bundle result = new Bundle();
-        result.putString(Instrumentation.REPORT_KEY_STREAMRESULT, "\nscripts: " + (failures == 0 ? "PASSED" : "FAILED") + "\n" + output);
-        runner.finish(failures == 0 ? -1 : 1, result);
+    }
+
+    /** What a script saved for itself: plain text, and never an old version on screen. */
+    private void text(File folder, File files) throws Exception {
+        File file = new File(folder, TEXT); ScriptStore.write(file, "  valor = 1\r\nlocal end\r\n".getBytes()); ScriptStore.removeDraft(files, TEXT);
+        ScriptEditorActivity editor = open(TEXT); CodeEditor code = code(editor);
+        expect(!code.colorsOff() && code.getText().getSpans(0, code.length(), android.text.style.CharacterStyle.class).length == 0, "a .txt has no Lua colors and no warning about it");
+        click(editor, R.string.editor_edit); main(() -> { code.setSelection(11); code.getText().insert(11, "\n"); });
+        expect(code.content().startsWith("  valor = 1\n\nlocal"), "Enter adds no spaces to a .txt");
+        click(editor, R.string.editor_save); Thread.sleep(2500); expect(read(file).equals("  valor = 1\r\n\r\nlocal end\r\n"), ".txt saved, line endings kept"); shot(editor, "text");
+
+        // A script saves the file again while another app is on screen.
+        ScriptStore.write(file, "do script".getBytes()); ScriptEditorActivity fresh = again(editor, true);
+        expect(fresh != editor && code(fresh).content().equals("do script"), "back in the editor, the new version is shown"); shot(fresh, "reloaded");
+        // The same with changes pending: keep them, ask when saving, and let the file be too large to read by then.
+        click(fresh, R.string.editor_edit); CodeEditor kept = code(fresh); main(() -> kept.getText().insert(0, "meu ")); ScriptStore.write(file, new byte[ScriptStore.MAX_EDIT + 10]);
+        ScriptEditorActivity same = again(fresh, false); expect(same == fresh && kept.content().equals("meu do script"), "pending changes are kept");
+        java.lang.reflect.Method save = ScriptEditorActivity.class.getDeclaredMethod("save", Runnable.class, boolean.class); save.setAccessible(true);
+        main(() -> { try { save.invoke(fresh, null, true); } catch (Exception e) { throw new IllegalStateException(e); } }); Thread.sleep(2500);
+        expect(read(file).equals("meu do script"), "Replace works over a file that grew too large");
+        StringBuilder huge = new StringBuilder(); while (huge.length() <= ScriptStore.MAX_EDIT) huge.append("0123456789012345678901234567890123456789\n");
+        main(() -> kept.getText().append(huge)); click(fresh, R.string.editor_save); Thread.sleep(3000);
+        expect(read(file).equals("meu do script"), "a text over the limit is refused, the file stays"); shot(fresh, "too-large");
+        main(() -> { runner.callActivityOnStop(fresh); fresh.finish(); }); Thread.sleep(1500); ScriptStore.removeDraft(files, TEXT);
+    }
+    /** Leaves the screen and comes back, as when going to GameGuardian. Returns the editor then on screen. */
+    private ScriptEditorActivity again(ScriptEditorActivity editor, boolean another) throws Exception {
+        Activity[] opened = new Activity[1]; android.app.Application app = (android.app.Application) runner.getTargetContext().getApplicationContext();
+        android.app.Application.ActivityLifecycleCallbacks watch = new android.app.Application.ActivityLifecycleCallbacks() {
+            @Override public void onActivityCreated(Activity activity, Bundle state) { }
+            @Override public void onActivityStarted(Activity activity) { } @Override public void onActivityResumed(Activity activity) { if (activity instanceof ScriptEditorActivity && activity != editor) opened[0] = activity; } @Override public void onActivityPaused(Activity activity) { }
+            @Override public void onActivityStopped(Activity activity) { } @Override public void onActivitySaveInstanceState(Activity activity, Bundle state) { } @Override public void onActivityDestroyed(Activity activity) { }
+        };
+        app.registerActivityLifecycleCallbacks(watch);
+        main(() -> { runner.callActivityOnPause(editor); runner.callActivityOnStop(editor); }); Thread.sleep(500);
+        main(() -> { runner.callActivityOnStart(editor); runner.callActivityOnResume(editor); });
+        for (int i = 0; i < (another ? 300 : 60) && opened[0] == null; i++) Thread.sleep(100);
+        app.unregisterActivityLifecycleCallbacks(watch); Activity next = opened[0];
+        if (next == null) return editor;
+        for (int i = 0; i < 100 && code(next).getVisibility() != View.VISIBLE; i++) Thread.sleep(100);
+        Thread.sleep(500); return (ScriptEditorActivity) next;
+    }
+
+    private void tabs(File folder) throws Exception {
+        ScriptStore.write(new File(folder, NAME), "gg.alert(1)".getBytes()); ScriptStore.write(new File(folder, LONG), "gg.alert(1)".getBytes()); ScriptStore.write(new File(folder, "vgg-other.json"), "{}".getBytes());
+        ScriptsActivity screen = (ScriptsActivity) runner.startActivitySync(new Intent(runner.getTargetContext(), ScriptsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        View all = screen.getWindow().getDecorView();
+        for (int i = 0; i < 200 && says(all, NAME) == null; i++) Thread.sleep(100);
+        Thread.sleep(800);
+        expect(says(all, NAME) != null && says(all, TEXT) == null, "Lua tab lists only .lua");
+        TextView path = says(all, "/sd0/Scripts"); expect(path != null, "the card shows the path GameGuardian uses: " + (path == null ? "" : path.getText()));
+        expect(says(all, screen.getString(R.string.scripts_name_long)) != null, "a name GameGuardian would cut is pointed out"); shot(screen, "tab-lua");
+        Button txt = (Button) says(all, "Txt ("); main(txt::performClick); Thread.sleep(800);
+        expect(txt.isSelected() && says(all, TEXT) != null && says(all, "vgg-other.json") != null && says(all, NAME) == null, "Txt tab lists the others"); shot(screen, "tab-txt");
+        main(() -> screen.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)); Thread.sleep(5000);
+        expect(txt.isSelected() && txt.isShown() && says(all, TEXT) != null, "turning the phone keeps the tab"); shot(screen, "tab-landscape");
+        main(screen::finish);
+    }
+    private static TextView says(View view, String text) {
+        if (view instanceof TextView && ((TextView) view).getText().toString().contains(text)) return (TextView) view;
+        if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) { TextView found = says(((ViewGroup) view).getChildAt(i), text); if (found != null) return found; }
+        return null;
     }
 
     private ScriptEditorActivity open(String name) throws Exception {
-        ScriptEditorActivity activity = (ScriptEditorActivity) runner.startActivitySync(new Intent(runner.getTargetContext(), ScriptEditorActivity.class)
+        long started = System.nanoTime(); ScriptEditorActivity activity = (ScriptEditorActivity) runner.startActivitySync(new Intent(runner.getTargetContext(), ScriptEditorActivity.class)
             .putExtra(ScriptEditorActivity.NAME, name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        long begin = System.nanoTime();
+        long begin = started;
         for (int i = 0; i < 400 && code(activity).getVisibility() != View.VISIBLE; i++) Thread.sleep(100);
         runner.waitForIdleSync(); note(name + " on screen in " + (System.nanoTime() - begin) / 1_000_000 + " ms on this device");
         Thread.sleep(1500); return activity;

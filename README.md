@@ -16,7 +16,7 @@ O app avisa quando há versão nova: ao abrir, consulta a última Release públi
 
 ## Scripts do GameGuardian
 
-Dentro do espaço, o GameGuardian não vê os arquivos do celular. Em **Scripts**, "Importar scripts" copia os `.lua` escolhidos para o espaço; no GameGuardian eles ficam em `/sdcard/Scripts`. Tocar em um script abre o editor, com cores, números de linha, desfazer, salvar e exportar. O original no celular não muda. Quem executa o script é o GameGuardian.
+Dentro do espaço, o GameGuardian não vê os arquivos do celular. Em **Scripts**, "Importar arquivos" copia os `.lua` e `.txt` escolhidos para o espaço. A aba **Lua** mostra os scripts; a aba **Txt**, os `.txt` e o que os scripts gravam. Tocar em um arquivo abre o editor. Em **Opções** dá para copiar o caminho para colar no GameGuardian, renomear, exportar e excluir.
 
 ## Relatório de erro
 
