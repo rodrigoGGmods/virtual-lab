@@ -61,6 +61,7 @@ Na 0.23.0 (compatibilidade entre celulares e jogos):
 - Android 9: as restrições de API oculta eram ignoradas (`hidden_api.cpp`) e o motor não recebia nenhum app. `java.io` dessa versão abre arquivos por função própria; agora ela também passa pelo redirecionamento.
 - Android 12 ou mais novo: a tela já aberta recebe o novo pedido (`handleNewIntent`), e AppOps responde no tipo que o método espera.
 - Android 12L: a abertura usa o mesmo caminho do 12. Android 13 ou mais novo: o motor volta a saber quando uma tela fecha (`checkActivityClient`).
+- Tela `singleTask` pedida de novo enquanto a anterior ainda fecha: abre outra, em vez de entregar o pedido à que está saindo (`ActivityStack`).
 - O app recebe a exceção que o sistema lançou, não a da reflexão (`ClassInvocationStub`), e a resposta segura tem o tipo do método (`IActivityManagerProxy`).
 - `PackageInfo.splitNames` traz as partes do app instalado no celular.
 - Provedores iniciam por `initOrder`, e a falha de um deles vai para o log.
