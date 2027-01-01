@@ -40,7 +40,7 @@ final class VirtualSpacePanel extends LinearLayout {
     private final TextView status, count;
     private final ProgressBar progress;
     private final Button add, file, retry, sendError;
-    private final LinearLayout crashCard, gmsCard, overlayCard, updateCard, backgroundCard, list;
+    private final LinearLayout crashCard, obbCard, gmsCard, overlayCard, updateCard, backgroundCard, list;
     private final ExecutorService updates = Executors.newSingleThreadExecutor();
     /** Builds error reports apart from the engine worker, so a stuck operation never blocks the report. */
     private final ExecutorService reports = Executors.newSingleThreadExecutor();
@@ -96,7 +96,7 @@ final class VirtualSpacePanel extends LinearLayout {
         addView(scripts, margins(-1, 8, 14));
 
         // One notice at a time, always in the same place: renderCards() decides which.
-        crashCard = card(this); gmsCard = card(this); overlayCard = card(this); updateCard = card(this); backgroundCard = card(this);
+        crashCard = card(this); obbCard = card(this); gmsCard = card(this); overlayCard = card(this); updateCard = card(this); backgroundCard = card(this);
         crash = ErrorReport.pendingCrash(activity);
         android.content.SharedPreferences known = updatePrefs();
         offerUpdate(known.getString("version", ""), known.getString("page", ""));
@@ -166,15 +166,29 @@ final class VirtualSpacePanel extends LinearLayout {
         update = offer ? new UpdateChecker.Release(version, page.isEmpty() ? UpdateChecker.RELEASES_PAGE : page) : null;
     }
 
-    private static final int NONE = 0, UPDATE = 1, OVERLAY = 2, CRASH = 3, GMS = 4, BACKGROUND = 5;
+    private static final int NONE = 0, UPDATE = 1, OVERLAY = 2, CRASH = 3, OBB = 4, GMS = 5, BACKGROUND = 6;
     private int shownCard = NONE;
     private String crash;
+    /** An app inside the space that closed by itself. */
+    private GuestExits.Exit guestExit;
+    private String shownCrash;
+    private String crashKey() { return crash != null ? "own" : guestExit == null ? "" : guestExit.packageName + guestExit.time; }
+
+    /** Android may take a moment to write down why a process ended, so it asks twice. */
+    private void checkGuestExits() {
+        Runnable check = () -> reports.execute(() -> {
+            GuestExits.Exit found = ready ? GuestExits.pending(activity.getApplicationContext()) : null;
+            ui(() -> { guestExit = found; renderCards(false); });
+        });
+        check.run(); postDelayed(check, 4000);
+    }
 
     private boolean pending(int card) {
         switch (card) {
             case UPDATE: return update != null && !updateOpened;
             case OVERLAY: return ready && ggInside() && !Settings.canDrawOverlays(activity);
-            case CRASH: return crash != null;
+            case CRASH: return crash != null || guestExit != null;
+            case OBB: return obbPending();
             case GMS: return gmsPending();
             case BACKGROUND: return backgroundPending();
             default: return false;
@@ -190,11 +204,11 @@ final class VirtualSpacePanel extends LinearLayout {
         int next = NONE;
         if (!reorder && pending(shownCard)) next = shownCard;
         else for (int card = UPDATE; card <= BACKGROUND && next == NONE; card++) if (pending(card)) next = card;
-        LinearLayout[] cards = {null, updateCard, overlayCard, crashCard, gmsCard, backgroundCard};
+        LinearLayout[] cards = {null, updateCard, overlayCard, crashCard, obbCard, gmsCard, backgroundCard};
         for (int card = UPDATE; card <= BACKGROUND; card++) if (card != next) cards[card].setVisibility(GONE);
-        if (next != NONE && (next != shownCard || cards[next].getVisibility() != VISIBLE || next == UPDATE && !update.version.equals(shownUpdate))) {
+        if (next != NONE && (next != shownCard || cards[next].getVisibility() != VISIBLE || next == UPDATE && !update.version.equals(shownUpdate) || next == CRASH && !crashKey().equals(shownCrash))) {
             cards[next].removeAllViews();
-            if (next == UPDATE) showUpdate(); else if (next == OVERLAY) showOverlay(); else if (next == CRASH) showCrash(); else if (next == GMS) showGms(); else showBackground();
+            if (next == UPDATE) showUpdate(); else if (next == OVERLAY) showOverlay(); else if (next == CRASH) showCrash(); else if (next == OBB) showObb(); else if (next == GMS) showGms(); else showBackground();
             cards[next].setVisibility(VISIBLE);
         }
         shownCard = next;
@@ -230,7 +244,7 @@ final class VirtualSpacePanel extends LinearLayout {
 
     void onResume() {
         if (shownCard == OVERLAY && Settings.canDrawOverlays(activity)) say(G(R.string.overlay_allowed), UiTheme.SUCCESS);
-        renderCards(true); checkUpdate();
+        renderCards(true); checkUpdate(); checkGuestExits();
     }
 
     /** Battery optimization hint (DESIGN.md "Abertura confiável e uso contínuo"); one request on screen at a time. */
@@ -269,18 +283,52 @@ final class VirtualSpacePanel extends LinearLayout {
 
     /** Point 1: card for the latest unexpected close of our own processes, until dismissed or sent. */
     private void showCrash() {
+        shownCrash = crashKey();
+        if (crash == null) { showGuestExit(); return; }
         label(crashCard, G(R.string.crash_label), 13, UiTheme.MUTED, false);
         label(crashCard, G(R.string.crash_title), 16, UiTheme.TEXT, true).setPadding(0, dp(2), 0, 0);
         label(crashCard, G(R.string.crash_text), 14, UiTheme.MUTED, false).setPadding(0, dp(6), 0, 0);
         Button send = new Button(activity); send.setText(R.string.send_error); UiTheme.button(send, UiTheme.SECONDARY);
         send.setContentDescription(G(R.string.crash_send_desc));
         send.setOnClickListener(v -> prepareReport(send, R.string.send_error, ErrorReport.Type.CRASH, crash, () -> {
-            ErrorReport.markCrashHandled(activity); crash = null; renderCards(false); }));
+            ErrorReport.markCrashHandled(activity); ownCrashAnswered(); }));
         crashCard.addView(send, margins(-1, 12, 0));
         Button dismiss = new Button(activity); dismiss.setText(R.string.crash_dismiss); UiTheme.button(dismiss, UiTheme.QUIET);
         dismiss.setContentDescription(G(R.string.crash_dismiss_desc));
-        dismiss.setOnClickListener(v -> { ErrorReport.markCrashHandled(activity); crash = null; renderCards(false); });
+        dismiss.setOnClickListener(v -> { ErrorReport.markCrashHandled(activity); ownCrashAnswered(); });
         crashCard.addView(dismiss, margins(-1, 4, 0));
+    }
+
+    /** When the engine fell, the app's close is the same problem: one card is enough. */
+    private void ownCrashAnswered() {
+        crash = null;
+        if (guestExit != null && guestExit.kind == ExitPolicy.Kind.ENGINE) { GuestExits.handled(activity, guestExit); guestExit = null; }
+        renderCards(false);
+    }
+
+    /** DESIGN.md "0.23.0": an app inside the space closed by itself. */
+    private void showGuestExit() {
+        GuestExits.Exit exit = guestExit;
+        VirtualSpace.App app = null;
+        for (VirtualSpace.App each : apps) if (each.packageName.equals(exit.packageName)) app = each;
+        boolean license = app != null && app.playLicense;
+        int reason = exit.kind == ExitPolicy.Kind.ANR ? R.string.guest_crash_anr : exit.kind == ExitPolicy.Kind.MEMORY ? R.string.guest_crash_memory
+            : exit.kind == ExitPolicy.Kind.EARLY_EXIT ? R.string.guest_crash_early : exit.kind == ExitPolicy.Kind.ENGINE ? R.string.guest_crash_engine : R.string.guest_crash_error;
+        label(crashCard, G(R.string.crash_label), 13, UiTheme.MUTED, false);
+        label(crashCard, G(R.string.guest_crash_title, app == null ? G(R.string.guest_crash_unnamed) : app.label), 16, UiTheme.TEXT, true).setPadding(0, dp(2), 0, 0);
+        label(crashCard, G(license ? R.string.license_notice : reason), 14, UiTheme.MUTED, false).setPadding(0, dp(6), 0, 0);
+        Runnable answered = () -> { GuestExits.handled(activity, exit); guestExit = null; renderCards(false); };
+        if (!license) {
+            Button send = new Button(activity); send.setText(R.string.send_error); UiTheme.button(send, UiTheme.SECONDARY);
+            send.setContentDescription(G(R.string.crash_send_desc));
+            send.setOnClickListener(v -> prepareReport(send, R.string.send_error, ErrorReport.Type.CRASH,
+                "App inside the space closed by itself: " + exit.packageName + "\nKind: " + exit.kind, answered));
+            crashCard.addView(send, margins(-1, 12, 0));
+        }
+        Button dismiss = new Button(activity); dismiss.setText(R.string.crash_dismiss); UiTheme.button(dismiss, UiTheme.QUIET);
+        dismiss.setContentDescription(G(R.string.crash_dismiss_desc));
+        dismiss.setOnClickListener(v -> answered.run());
+        crashCard.addView(dismiss, margins(-1, license ? 12 : 4, 0));
     }
 
     /** Collects the report on a worker ("Preparando o relatório…" on the button), then opens the preview. */
@@ -332,7 +380,7 @@ final class VirtualSpacePanel extends LinearLayout {
                     if (VirtualSpace.isGameGuardian(item.packageName, item.label)) gg = true;
                 final boolean phoneGg = gg;
                 ui(() -> { apps.clear(); apps.addAll(loaded); ggOnPhone = phoneGg; ready = true; setBusy(false);
-                    progress.setVisibility(GONE); say("", UiTheme.MUTED); render(); });
+                    progress.setVisibility(GONE); say("", UiTheme.MUTED); render(); checkGuestExits(); });
             } catch (Exception error) {
                 ui(() -> { progress.setVisibility(GONE); setBusy(false); add.setEnabled(false); file.setEnabled(false);
                     sayError(G(R.string.engine_not_started, message(error)), UiTheme.DANGER, error); retry.setVisibility(VISIBLE); });
@@ -347,6 +395,7 @@ final class VirtualSpacePanel extends LinearLayout {
         worker.execute(() -> {
             File copy = new File(activity.getCacheDir(), "espaco-virtual-import.apk");
             try {
+                if (importObb(uri)) return;
                 try (InputStream input = activity.getContentResolver().openInputStream(uri);
                      OutputStream output = new FileOutputStream(copy)) {
                     if (input == null) throw new java.io.IOException(G(R.string.file_unavailable));
@@ -370,7 +419,7 @@ final class VirtualSpacePanel extends LinearLayout {
                 //noinspection ResultOfMethodCallIgnored
                 copy.delete();
                 ui(() -> { progress.setVisibility(GONE); setBusy(false);
-                    sayError(G(R.string.add_file_failed, message(error)), UiTheme.DANGER, error); });
+                    if (error instanceof VirtualSpace.KnownLimit) say(G(R.string.add_file_failed, message(error)), UiTheme.WARNING); else sayError(G(R.string.add_file_failed, message(error)), UiTheme.DANGER, error); });
             }
         });
     }
@@ -394,10 +443,10 @@ final class VirtualSpacePanel extends LinearLayout {
             try {
                 String name = VirtualSpace.addFile(activity.getApplicationContext(), copy);
                 String shown = label != null ? label : name;
-                ui(() -> { gmsPrefs().edit().remove("dismissed").apply(); say(G(R.string.added_named, shown), UiTheme.SUCCESS); reloadList(); });
+                ui(() -> { offerCardsAgain(); say(G(R.string.added_named, shown), UiTheme.SUCCESS); reloadList(); });
             } catch (Exception error) {
                 ui(() -> { progress.setVisibility(GONE); setBusy(false);
-                    sayError(G(R.string.add_file_failed, message(error)), UiTheme.DANGER, error); });
+                    if (error instanceof VirtualSpace.KnownLimit) say(G(R.string.add_file_failed, message(error)), UiTheme.WARNING); else sayError(G(R.string.add_file_failed, message(error)), UiTheme.DANGER, error); });
             } finally {
                 //noinspection ResultOfMethodCallIgnored
                 copy.delete();
@@ -419,10 +468,11 @@ final class VirtualSpacePanel extends LinearLayout {
         worker.execute(() -> {
             try {
                 VirtualSpace.addInstalled(packageName);
-                ui(() -> { gmsPrefs().edit().remove("dismissed").apply(); say(G(R.string.added_named, label), UiTheme.SUCCESS); reloadList(); });
+                String problem = copyObb(packageName, label);
+                ui(() -> { offerCardsAgain(); say(problem == null ? G(R.string.added_named, label) : problem, problem == null ? UiTheme.SUCCESS : UiTheme.WARNING); reloadList(); });
             } catch (Exception error) {
                 ui(() -> { progress.setVisibility(GONE); setBusy(false);
-                    sayError(G(R.string.add_failed_named, label, message(error)), UiTheme.DANGER, error); });
+                    if (error instanceof VirtualSpace.KnownLimit) say(G(R.string.add_failed_named, label, message(error)), UiTheme.WARNING); else sayError(G(R.string.add_failed_named, label, message(error)), UiTheme.DANGER, error); });
             }
         });
     }
@@ -438,13 +488,109 @@ final class VirtualSpacePanel extends LinearLayout {
         });
     }
 
+    // --- Big game files (DESIGN.md "0.23.0", 5) ---
+
+    /** A new app may need what the person declined for the others. */
+    private void offerCardsAgain() {
+        gmsPrefs().edit().remove("dismissed").apply();
+        activity.getSharedPreferences("obb", 0).edit().remove("dismissed").apply();
+    }
+
+    private void sayCopying(String label, int percent) {
+        ui(() -> {
+            status.setAccessibilityLiveRegion(percent > 0 ? ACCESSIBILITY_LIVE_REGION_NONE : ACCESSIBILITY_LIVE_REGION_POLITE); // not every percent aloud
+            say(percent < 0 ? G(R.string.adding_file) : G(R.string.obb_copying, label, percent), UiTheme.MUTED);
+            status.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+        });
+    }
+
+    /** A game from the phone is here and its OBB folder cannot be read yet. Whether it has such files is unknown until then. */
+    private boolean obbPending() {
+        if (!ready || ObbFiles.allowed(activity) || activity.getSharedPreferences("obb", 0).getBoolean("dismissed", false)) return false;
+        for (VirtualSpace.App app : apps) if (!app.gameGuardian && onPhone(app.packageName)) return true;
+        return false;
+    }
+    private boolean onPhone(String packageName) {
+        try { activity.getPackageManager().getPackageInfo(packageName, 0); return true; }
+        catch (PackageManager.NameNotFoundException e) { return false; }
+    }
+
+    private void showObb() {
+        label(obbCard, G(R.string.obb_card_title), 16, UiTheme.TEXT, true);
+        label(obbCard, G(R.string.obb_card_text), 14, UiTheme.MUTED, false).setPadding(0, dp(6), 0, 0);
+        Button allow = new Button(activity); allow.setText(R.string.obb_allow); UiTheme.button(allow, UiTheme.SECONDARY);
+        allow.setContentDescription(G(R.string.obb_allow_desc));
+        allow.setOnClickListener(v -> askObbAccess());
+        Button later = new Button(activity); later.setText(R.string.update_not_now); UiTheme.button(later, UiTheme.QUIET);
+        later.setContentDescription(G(R.string.obb_dismiss_desc));
+        later.setOnClickListener(v -> { activity.getSharedPreferences("obb", 0).edit().putBoolean("dismissed", true).apply(); renderCards(false); });
+        obbCard.addView(allow, margins(-1, 12, 0)); obbCard.addView(later, margins(-1, 4, 0));
+    }
+
+    /** Storage first, then Android's own screen for "install unknown apps": only with both it opens Android/obb. */
+    private void askObbAccess() {
+        if (!ObbFiles.storageAllowed(activity)) {
+            activity.requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, MainActivity.OBB_STORAGE);
+            return;
+        }
+        if (!ObbFiles.installAllowed(activity)) openSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+    }
+    void onObbStorageAnswer() {
+        if (ObbFiles.storageAllowed(activity)) { askObbAccess(); renderCards(false); }
+        else if (!activity.shouldShowRequestPermissionRationale(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)) openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+    }
+    private void openSettings(String action) {
+        try { activity.startActivity(new Intent(action, Uri.parse("package:" + activity.getPackageName()))); }
+        catch (ActivityNotFoundException | SecurityException error) { say(G(R.string.background_open_failed), UiTheme.WARNING); }
+    }
+
+    /** On a worker. Copies what the space lacks; a failure never stops the game from being added or opened. Returns what to say, or null. */
+    private String copyObb(String packageName, String label) {
+        try {
+            int copied = ObbFiles.sync(activity.getApplicationContext(), packageName, percent -> sayCopying(label, percent));
+            if (copied > 0) ui(() -> say(G(R.string.obb_done, label), UiTheme.SUCCESS));
+            return null;
+        } catch (ObbFiles.NoSpace full) {
+            return G(R.string.obb_no_space, label, android.text.format.Formatter.formatShortFileSize(activity, full.needed));
+        } catch (java.io.IOException | RuntimeException error) {
+            android.util.Log.w("VirtualLab", "OBB of " + packageName + " not copied", error);
+            return G(R.string.obb_failed, label, message(error));
+        }
+    }
+
+    /** On a worker. True when the picked file is an OBB, whatever became of it. */
+    private boolean importObb(Uri uri) throws Exception {
+        String name = null; long length = -1;
+        try (android.database.Cursor cursor = activity.getContentResolver().query(uri, new String[]{android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) { name = cursor.getString(0); if (!cursor.isNull(1)) length = cursor.getLong(1); }
+        } catch (RuntimeException ignored) { }
+        if (name == null || !name.toLowerCase(java.util.Locale.ROOT).endsWith(".obb")) return false;
+        String packageName = ObbFiles.packageOf(name), text; int color = UiTheme.WARNING;
+        if (packageName == null) text = G(R.string.obb_bad_name);
+        else if (!VirtualSpace.contains(packageName)) text = G(R.string.obb_no_game, packageName);
+        else {
+            String label = packageName;
+            for (VirtualSpace.App app : apps) if (app.packageName.equals(packageName)) label = app.label;
+            final String shown = label;
+            try (InputStream in = activity.getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new java.io.IOException(G(R.string.file_unavailable));
+                ObbFiles.importFile(in, name, length, percent -> sayCopying(shown, percent));
+                text = G(R.string.obb_imported, shown); color = UiTheme.SUCCESS;
+            } catch (ObbFiles.NoSpace full) { text = G(R.string.obb_no_space, shown, android.text.format.Formatter.formatShortFileSize(activity, full.needed)); }
+        }
+        final String said = text; final int tone = color;
+        ui(() -> { progress.setVisibility(GONE); setBusy(false); say(said, tone); });
+        return true;
+    }
+
     private void open(VirtualSpace.App app, Button button) {
         if (busy) return;
         button.setEnabled(false); button.setText(R.string.opening);
         worker.execute(() -> {
             try {
+                String problem = copyObb(app.packageName, app.label);
                 VirtualSpace.launch(app.packageName);
-                ui(() -> { button.setEnabled(true); button.setText(R.string.open); say("", UiTheme.MUTED); });
+                ui(() -> { button.setEnabled(true); button.setText(R.string.open); say(problem == null ? "" : problem, problem == null ? UiTheme.MUTED : UiTheme.WARNING); });
             } catch (VirtualSpace.OriginalMissing missing) {
                 ui(() -> { button.setEnabled(true); button.setText(R.string.open);
                     say(G(R.string.open_original_missing, app.label), UiTheme.WARNING);

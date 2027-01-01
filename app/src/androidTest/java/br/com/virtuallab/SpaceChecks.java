@@ -28,6 +28,7 @@ final class SpaceChecks {
         try {
             File root = new File(runner.getTargetContext().getDataDir(), "blackbox/data");
             File save = new File(root, "user/0/" + GUEST + "/files/save-check");
+            if ("obb".equals(step)) { obb(); finish(true); return; }
             if ("engine".equals(step) || "crash".equals(step)) {
                 if ("engine".equals(step)) engine(root); else crash(root);
                 finish(true);
@@ -84,10 +85,10 @@ final class SpaceChecks {
         result.delete();
         VirtualSpace.launch(PROBE);
         String text = "";
-        for (int i = 0; i < 90; i++) {
+        for (int i = 0; i < 150; i++) {
             Thread.sleep(1000);
             if (result.isFile()) text = new String(java.nio.file.Files.readAllBytes(result.toPath()));
-            if (text.contains("returned ") && text.contains("job ran 7") && text.contains("service started")) break;
+            if (text.contains("returned ") && text.contains("job ran 7") && text.contains("service started") && text.contains("top done")) break;
         }
         Thread.sleep(6000); // the cancelled job would run by now
         return new String(java.nio.file.Files.readAllBytes(result.toPath()));
@@ -110,6 +111,14 @@ final class SpaceChecks {
         expect(got.contains(phone), "network state is the phone's: " + phone);
         expect(got.contains("callback=ok"), "network callback");
         expect(got.contains("no app=caught"), "app can catch that nothing opens its link");
+        expect(got.contains("refused=") && !got.contains("refused=ERROR"), "what the system refuses does not crash the app");
+        expect(got.contains("app ops=0"), "permission check by AppOps");
+        expect(got.contains("space=ok"), "free space is the phone's");
+        expect(got.contains("installs=false"), "apps inside do not inherit the permission to install");
+        expect(got.contains("webview=ok"), "WebView opens");
+        expect(got.contains("providers=EarlyProvider "), "providers start in the order the app asked for");
+        expect(got.contains("top new intent"), "open screen receives the new intent");
+        expect(got.contains("top reopened"), "closed screen opens again");
         expect(got.contains("script=gg.alert(1) gg.alert(1) gg.alert(1)"), "imported script is found at /sdcard/Scripts");
         expect(got.contains("attributes=ok ok ok ok"), "a script is a file and Scripts a folder by every path");
         expect(got.contains("paste=/sd0/Scripts/a.lua"), "a path copied in Virtual GG can be pasted inside the space");
@@ -139,6 +148,25 @@ final class SpaceChecks {
         try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new FileOutputStream(file))) {
             out.putNextEntry(new java.util.zip.ZipEntry(entry)); out.write(1); out.closeEntry();
         }
+    }
+
+    /** Can this process read the OBB folder of an app on the phone, and does the copy reach the space? */
+    private void obb() throws Exception {
+        Context context = runner.getTargetContext();
+        VirtualSpace.addInstalled(PROBE);
+        File space = top.niunaijun.blackbox.core.env.BEnvironment.getExternalObbDir(PROBE, VirtualSpace.USER);
+        String name = "main.1." + PROBE + ".obb";
+        //noinspection ResultOfMethodCallIgnored
+        new File(space, name).delete();
+        File phone = new File("/sdcard/Android/obb/" + PROBE);
+        note("storage=" + ObbFiles.storageAllowed(context) + " install=" + ObbFiles.installAllowed(context)
+            + " root=" + (new File("/sdcard/Android/obb").list() != null) + " phone=" + java.util.Arrays.toString(phone.list()));
+        int copied = ObbFiles.sync(context, PROBE, percent -> note("copied " + percent + "%"));
+        note("copied files: " + copied + ", in the space: " + java.util.Arrays.toString(space.list()));
+        if (ObbFiles.allowed(context)) expect(copied == 1 && new File(space, name).length() == new File(phone, name).length()
+            && ObbFiles.sync(context, PROBE, null) == 0, "allowed: the game's file is copied once");
+        else expect(copied == 0, "not allowed: nothing is touched");
+        if (failures > 0) throw new IllegalStateException(failures + " checks failed");
     }
 
     /** The report has to say which app failed, where, and why. */

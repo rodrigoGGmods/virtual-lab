@@ -56,6 +56,17 @@ Na 0.21.1: o GameGuardian recebe o armazenamento por um atalho curto (`sd0` na p
 
 Na 0.22.0: para o GameGuardian, `File.isFile()` e `File.isDirectory()` também passam pelo redirecionamento (`NativeCore.enableFileAttributes`, gancho de `UnixFileSystem.getBooleanAttributes0`). O projeto original deixou esse gancho escrito e desligado, sem dizer o motivo; nos jogos ele continua desligado.
 
+Na 0.23.0 (compatibilidade entre celulares e jogos):
+
+- Android 9: as restrições de API oculta eram ignoradas (`hidden_api.cpp`) e o motor não recebia nenhum app. `java.io` dessa versão abre arquivos por função própria; agora ela também passa pelo redirecionamento.
+- Android 12 ou mais novo: a tela já aberta recebe o novo pedido (`handleNewIntent`), e AppOps responde no tipo que o método espera.
+- Android 12L: a abertura usa o mesmo caminho do 12. Android 13 ou mais novo: o motor volta a saber quando uma tela fecha (`checkActivityClient`).
+- O app recebe a exceção que o sistema lançou, não a da reflexão (`ClassInvocationStub`), e a resposta segura tem o tipo do método (`IActivityManagerProxy`).
+- `PackageInfo.splitNames` traz as partes do app instalado no celular.
+- Provedores iniciam por `initOrder`, e a falha de um deles vai para o log.
+- `File.getUsableSpace()` declarado com 64 bits. Chamadas a provedores trocam só o nome de quem chama. WebView atual do celular visível aos apps.
+- `canRequestPackageInstalls()` responde falso para os apps do espaço: a permissão é do Virtual GG, só para ler `Android/obb`.
+
 ## O que `proxyservice_foreground.patch` muda (0.19.0)
 
 Aplicado depois de `virtualgg_estabilidade.patch`. O `startForeground()` do `ProxyService` chega ao sistema real, em um canal de notificação que existe, com nova tentativa sem tipo quando o Android recusa o tipo. O objetivo é evitar que jogos como o Real City sejam fechados cerca de 30 s depois de iniciar um serviço. No emulador Android 14 (28/12/2026) o defeito não se reproduziu com um app de laboratório: falta confirmar no celular, com o jogo.

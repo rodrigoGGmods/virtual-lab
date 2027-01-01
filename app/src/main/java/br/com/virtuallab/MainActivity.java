@@ -261,6 +261,11 @@ public final class MainActivity extends Activity {
         isolationView.setText(result);
         probeButton.setEnabled(true);
     }
+    static final int OBB_STORAGE = 61;
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == OBB_STORAGE && results.length > 0) virtualPanel.onObbStorageAnswer();
+    }
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         if (result != RESULT_OK || data == null || data.getData() == null) return;

@@ -18,13 +18,19 @@ O app avisa quando há versão nova: ao abrir, consulta a última Release públi
 
 Dentro do espaço, o GameGuardian não vê os arquivos do celular. Em **Scripts**, "Importar arquivos" copia os `.lua` e `.txt` escolhidos para o espaço. A aba **Lua** mostra os scripts; a aba **Txt**, os `.txt` e o que os scripts gravam. Tocar em um arquivo abre o editor. Em **Opções** dá para copiar o caminho para colar no GameGuardian, renomear, exportar e excluir.
 
+## Arquivos grandes dos jogos (OBB)
+
+O Google Play não entrega esses arquivos dentro do espaço. Instale o jogo no celular, abra-o uma vez e espere o download terminar. Com a permissão dada no cartão da tela inicial, o Virtual GG copia `Android/obb` do jogo ao adicionar e ao abrir. No Android 11 ou mais novo, o Android só abre essa pasta a quem pode instalar apps, por isso ele pede também essa permissão. "Arquivo APK" aceita um `.obb` com o nome original. Jogos que usam outra forma de entrega do Google Play podem continuar sem os arquivos.
+
+Só apps de 64 bits funcionam, e o celular precisa ter Android de 64 bits, 8.0 ou mais novo.
+
 ## Relatório de erro
 
 Quando algo falha, o app oferece "Enviar erro ao desenvolvedor": depois de um fechamento inesperado (cartão na tela inicial), junto de um erro na linha de estado, e sempre em Ferramentas > "Relatar um problema".
 
 - O usuário vê o relatório inteiro antes. Só o app de e-mail dele envia, quando ele toca em Enviar lá. O Virtual GG não envia nada sozinho.
 - Destino: labslabs1299@gmail.com, com o anexo `virtual-gg-report.txt` (em inglês).
-- Conteúdo: o erro, a versão do app, o modelo, o Android, a ABI, o idioma, os apps do espaço virtual, o último app aberto e até onde ele chegou (com o erro dele, se houve), os motivos de encerramento dos processos do app informados pelo Android (Android 11+, com o ponto em que a tela travou), as últimas 500 linhas do registro do próprio app e as últimas 200 do registro de falhas. E-mails e valores de token, senha, sessão, cookie e chave são mascarados (`Redactor.java`, testado em `RedactorTest`). A máscara reduz o risco, mas não garante que nada escape: confira a prévia.
+- Conteúdo: o erro, a versão do app, o modelo, o Android, a ABI, o idioma, os apps do espaço virtual, de onde cada app veio (loja, partes, processador), os últimos apps abertos e até onde cada um chegou (com o erro dele, se houve), os motivos de encerramento dos processos do app informados pelo Android (Android 11+, com o ponto em que a tela travou), as últimas 500 linhas do registro do próprio app e as últimas 200 do registro de falhas. E-mails e valores de token, senha, sessão, cookie e chave são mascarados (`Redactor.java`, testado em `RedactorTest`). A máscara reduz o risco, mas não garante que nada escape: confira a prévia.
 - Não inclui contas, IMEI, número de série, Android ID, telefone, localização nem arquivos.
 - Código: `ErrorReport.java` (relatório e captura de fechamento no processo principal e no `:black`) e `ReportDialog.java` (prévia e envio).
 

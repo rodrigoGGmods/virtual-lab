@@ -51,6 +51,17 @@ public final class ProbeActivity extends Activity {
         // Games open store links and catch this when there is no app for them.
         check("no app", () -> { try { startActivity(new Intent("br.com.virtuallab.NOBODY")); return "opened"; }
             catch (android.content.ActivityNotFoundException e) { return "caught"; } });
+        // What the system refuses must reach the app as on any phone: it catches SecurityException, nothing else.
+        check("refused", () -> { try { sendBroadcast(new Intent(Intent.ACTION_BOOT_COMPLETED)); return "sent"; } catch (SecurityException e) { return "caught"; } });
+        check("app ops", () -> String.valueOf(((android.app.AppOpsManager) getSystemService(APP_OPS_SERVICE))
+            .noteOpNoThrow(android.app.AppOpsManager.OPSTR_COARSE_LOCATION, android.os.Process.myUid(), getPackageName())));
+        check("webview", () -> { android.webkit.WebView.getCurrentWebViewPackage(); new android.webkit.WebView(this).destroy(); return "ok"; });
+        // Games check free space before downloading or unpacking.
+        check("space", () -> { long java = getFilesDir().getUsableSpace(), system = new android.os.StatFs(getFilesDir().getPath()).getAvailableBytes();
+            return (Math.abs(java - system) < 200_000_000L ? "ok " : "WRONG ") + java + " of " + system; });
+        check("installs", () -> String.valueOf(getPackageManager().canRequestPackageInstalls()));
+        check("obb", () -> java.util.Arrays.toString(getObbDir().list()) + " " + getObbDir());
+        check("providers", () -> DocsProvider.order.toString());
         // GameGuardian looks for scripts by these paths.
         check("script", () -> script("/sdcard") + " " + script(android.os.Environment.getExternalStorageDirectory().getPath()) + " " + script("/storage/emulated/0"));
         // GameGuardian also asks what a path is, by every name the phone's storage has.
@@ -94,6 +105,7 @@ public final class ProbeActivity extends Activity {
                 .send(this, 0, new Intent().putExtra("answer", "2").setData(Uri.parse("probe://back")));
             return "sent";
         }), 6000);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> check("top", () -> { TopActivity.open(getApplicationContext()); return "asked"; }), 12000);
     }
 
     /** Android only lets the app on screen read the clipboard. */

@@ -65,7 +65,7 @@ final class ErrorReport {
         });
     }
 
-    // ---- What happened inside a game: written by the guest process, shown only inside the report, never as a card ----
+    // ---- What happened inside a game: written by the guest process, shown inside the report; GuestExits decides the card ----
 
     private static final int MAX_STEPS = 40;
 
@@ -78,12 +78,17 @@ final class ErrorReport {
         //noinspection ResultOfMethodCallIgnored
         reports.mkdirs();
         prefs(context).edit().putString("lastApp", packageName).apply();
-        write(stepsFile(reports, packageName), "  " + iso(System.currentTimeMillis()) + " open requested\n", false);
+        File steps = stepsFile(reports, packageName);
+        //noinspection ResultOfMethodCallIgnored
+        steps.renameTo(new File(reports, "app-" + packageName + ".before.txt")); // opening again must not erase why it closed
+        write(steps, "  " + iso(System.currentTimeMillis()) + " open requested\n", false);
     }
 
     static void appRemoved(Context context, String packageName) {
         //noinspection ResultOfMethodCallIgnored
         stepsFile(crashFile(context).getParentFile(), packageName).delete();
+        //noinspection ResultOfMethodCallIgnored
+        new File(crashFile(context).getParentFile(), "app-" + packageName + ".before.txt").delete();
         if (packageName.equals(prefs(context).getString("lastApp", null))) prefs(context).edit().remove("lastApp").apply();
     }
 
@@ -91,19 +96,24 @@ final class ErrorReport {
     static final class GuestSteps extends top.niunaijun.blackbox.app.configuration.AppLifecycleCallback {
         private final File reports;
         private volatile String packageName;
-        private int count;
-        GuestSteps(File reports) { this.reports = reports; }
+        private final File run;
+        private final long startedAt = System.currentTimeMillis();
+        private int count, screens;
+        GuestSteps(File reports) { this.reports = reports; run = GuestExits.runFile(reports, android.os.Process.myPid()); }
 
         @Override public void beforeCreateApplication(String packageName, String processName, Context context, int userId) {
             this.packageName = packageName; step("process started: " + processName);
+            write(run, packageName + "|" + processName + "|" + startedAt + "\n", false);
         }
         @Override public void afterApplicationOnCreate(String packageName, String processName, android.app.Application application, int userId) { step("app started"); }
-        @Override public void onActivityCreated(android.app.Activity activity, android.os.Bundle state) { step("screen created: " + activity.getClass().getName()); }
+        @Override public void onActivityCreated(android.app.Activity activity, android.os.Bundle state) { if (screens++ == 0) write(run, "opened\n", true); step("screen created: " + activity.getClass().getName()); }
         @Override public void onActivityResumed(android.app.Activity activity) { step("screen in front: " + activity.getClass().getName()); }
-        @Override public void onActivityDestroyed(android.app.Activity activity) { step("screen closed: " + activity.getClass().getName()); }
+        @Override public void onActivityDestroyed(android.app.Activity activity) { if (--screens == 0) write(run, "closed\n", true); step("screen closed: " + activity.getClass().getName()); }
 
         void crashed(Thread thread, Throwable error) {
             String stack = stack(error);
+            if (thread == android.os.Looper.getMainLooper().getThread()) write(run, "failed\n", true);
+            if (packageName == null) packageName = top.niunaijun.blackbox.app.BActivityThread.getAppPackageName(); // failed before its Application
             append("error in thread " + thread.getName() + ": " + (stack.length() > 6000 ? stack.substring(0, 6000) + "[truncated]" : stack));
         }
         private synchronized void step(String text) { if (count++ < MAX_STEPS) append(text); }
@@ -118,25 +128,47 @@ final class ErrorReport {
         Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
         java.util.concurrent.atomic.AtomicInteger errors = new java.util.concurrent.atomic.AtomicInteger();
         Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
-            if (errors.getAndIncrement() < 3) steps.crashed(thread, error);
+            if (errors.getAndIncrement() < 3 || thread == android.os.Looper.getMainLooper().getThread()) steps.crashed(thread, error);
             if (previous != null) previous.uncaughtException(thread, error);
         });
         return steps;
     }
 
     private static void write(File file, String text, boolean append) {
-        if (append && file.length() > 40_000) return;
+        if (append && file.length() > 60_000) return;
         try (OutputStream out = new FileOutputStream(file, append)) { out.write(text.getBytes(StandardCharsets.UTF_8)); }
         catch (Exception ignored) { }
     }
 
-    private static String lastApp(Context context) {
-        String packageName = prefs(context).getString("lastApp", null);
-        if (packageName == null) return "  none\n";
-        String text = "";
-        try { text = new String(java.nio.file.Files.readAllBytes(stepsFile(crashFile(context).getParentFile(), packageName).toPath()), StandardCharsets.UTF_8); }
-        catch (Exception ignored) { }
-        return "  " + packageName + "\n" + text;
+    /** The last app opened first, then the other recent ones: the game may have closed before GameGuardian was opened. */
+    private static String lastApps(Context context) {
+        String last = prefs(context).getString("lastApp", null);
+        File[] files = crashFile(context).getParentFile().listFiles((dir, name) -> name.startsWith("app-"));
+        if (files == null || files.length == 0) return last == null ? "  none\n" : "  " + last + "\n";
+        java.util.Arrays.sort(files, (a, b) -> {
+            boolean first = a.getName().equals("app-" + last + ".txt"), second = b.getName().equals("app-" + last + ".txt");
+            return first != second ? (first ? -1 : 1) : Long.compare(b.lastModified(), a.lastModified());
+        });
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < Math.min(files.length, 4); i++) {
+            String name = files[i].getName().substring(4, files[i].getName().length() - 4);
+            text.append("  ").append(name.endsWith(".before") ? name.substring(0, name.length() - 7) + " (time before)" : name).append('\n');
+            try { text.append(new String(java.nio.file.Files.readAllBytes(files[i].toPath()), StandardCharsets.UTF_8)); } catch (Exception ignored) { }
+        }
+        return text.toString();
+    }
+
+    /** What the developer needs to reproduce: whether it came from the phone, from which store, in how many parts and for which processor. */
+    private static String origin(Context context, String packageName) {
+        try {
+            android.content.pm.PackageManager pm = context.getPackageManager();
+            PackageInfo info = pm.getPackageInfo(packageName, android.content.pm.PackageManager.GET_PERMISSIONS);
+            boolean asksPlay = info.requestedPermissions != null && java.util.Arrays.asList(info.requestedPermissions).contains("com.android.vending.CHECK_LICENSE");
+            String installer = pm.getInstallerPackageName(packageName);
+            File libs = new File(String.valueOf(info.applicationInfo.nativeLibraryDir));
+            return " - on the phone: code " + info.versionCode + ", parts " + (info.splitNames == null ? 1 : info.splitNames.length + 1)
+                + ", " + libs.getName() + ", target " + info.applicationInfo.targetSdkVersion + ", installer " + installer + (asksPlay ? ", may ask Google Play for the license" : "") + ", obb " + ObbFiles.describe(context, packageName);
+        } catch (Exception e) { return " - not on the phone (APK file)"; }
     }
 
     /** Identifier (file time) of the latest crash, or 0. */
@@ -192,9 +224,10 @@ final class ErrorReport {
             out.append("Apps in virtual space (").append(apps.size()).append("):\n");
             for (VirtualSpace.App app : apps)
                 out.append("  ").append(app.label).append(" - ").append(app.packageName).append(" - ").append(app.version)
-                    .append(app.playLicense ? " - Google Play license" : "").append('\n');
+                    .append(app.playLicense ? " - Google Play license" : "").append(origin(context, app.packageName)).append('\n');
+            out.append("Google Play Services in space: ").append(VirtualSpace.gmsInstalled() ? "yes" : "no").append('\n');
         } catch (Throwable e) { out.append("Apps in virtual space: (unavailable: ").append(e.getClass().getSimpleName()).append(")\n"); }
-        out.append("\nLast app opened, and how far it got:\n").append(lastApp(context));
+        out.append("\nLast app opened, and how far it got:\n").append(lastApps(context));
         out.append("\nUser note:\n").append(NOTE_MARK).append("\n\n");
         out.append("Error:\n").append(error == null || error.trim().isEmpty() ? "none" : error.trim()).append("\n\n");
         if (type == Type.USER) {
@@ -203,6 +236,7 @@ final class ErrorReport {
         }
         out.append("Recent process exits (from Android):\n").append(exits(context)).append('\n');
         out.append("Recent app log (last ").append(LOG_LINES).append(" lines):\n").append(log("main,system", LOG_LINES)).append('\n');
+        out.append("Errors only:\n").append(log("main,system", 250, "*:E")).append('\n');
         out.append("Crash log:\n").append(log("crash", CRASH_LINES));
         return redact(out.toString());
     }
@@ -227,13 +261,17 @@ final class ErrorReport {
         try {
             android.app.ActivityManager manager = (android.app.ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
             StringBuilder text = new StringBuilder();
-            int frozen = 0;
-            for (android.app.ApplicationExitInfo exit : manager.getHistoricalProcessExitReasons(context.getPackageName(), 0, 25))
+            int frozen = 0, faults = 0;
+            for (android.app.ApplicationExitInfo exit : manager.getHistoricalProcessExitReasons(context.getPackageName(), 0, 25)) {
+                GuestExits.Run run = GuestExits.run(context, exit.getPid(), exit.getTimestamp());
                 text.append("  ").append(iso(exit.getTimestamp())).append(' ').append(exit.getProcessName())
+                    .append(run == null ? "" : " (" + run.process + ", " + (exit.getTimestamp() - run.start) / 1000 + " s" + (run.closed ? ", had closed its screens" : "") + ")")
                     .append(" reason=").append(exitReason(exit.getReason())).append(" status=").append(exit.getStatus())
                     .append(" importance=").append(exit.getImportance()).append(" pss=").append(exit.getPss() / 1024).append("MB")
                     .append(exit.getDescription() == null ? "" : " " + exit.getDescription()).append('\n')
                     .append(exit.getReason() == android.app.ApplicationExitInfo.REASON_ANR && frozen++ < 2 ? frozenAt(exit) : "");
+                if (exit.getReason() == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE && faults++ < 3) text.append(GuestExits.nativeCalls(exit));
+            }
             return text.length() == 0 ? "  none\n" : text.toString();
         } catch (Throwable e) { return "  (unavailable: " + e.getClass().getSimpleName() + ")\n"; }
     }
@@ -275,12 +313,13 @@ final class ErrorReport {
     }
 
     /** Last lines of this app's own log (Android only lets an app read its own UID). */
-    private static String log(String buffers, int lines) {
+    private static String log(String buffers, int lines, String... filter) {
         StringBuilder text = new StringBuilder();
         Process process = null;
         try {
-            process = new ProcessBuilder("logcat", "-b", buffers, "-d", "-v", "threadtime", "-t", String.valueOf(lines))
-                .redirectErrorStream(true).start();
+            List<String> command = new java.util.ArrayList<>(java.util.Arrays.asList("logcat", "-b", buffers, "-d", "-v", "threadtime", "-t", String.valueOf(lines)));
+            command.addAll(java.util.Arrays.asList(filter));
+            process = new ProcessBuilder(command).redirectErrorStream(true).start();
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = reader.readLine()) != null) {

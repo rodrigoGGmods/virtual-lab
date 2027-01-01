@@ -46,13 +46,39 @@ index f03a2ef..5e5e67c 100644
  };
  
 diff --git a/Bcore/src/main/cpp/Hook/UnixFileSystemHook.cpp b/Bcore/src/main/cpp/Hook/UnixFileSystemHook.cpp
-index 50962fc..7c5cbc3 100644
+index 50962fc..fad2937 100644
 --- a/Bcore/src/main/cpp/Hook/UnixFileSystemHook.cpp
 +++ b/Bcore/src/main/cpp/Hook/UnixFileSystemHook.cpp
-@@ -68,6 +68,12 @@ HOOK_JNI(jboolean, getSpace0, JNIEnv *env, jobject obj, jobject file, jint t) {
+@@ -51,7 +51,7 @@ HOOK_JNI(jboolean, createDirectory0, JNIEnv *env, jobject obj, jobject path) {
+ }
+ 
+ 
+-HOOK_JNI(jboolean, setLastModifiedTime0, JNIEnv *env, jobject obj, jobject file, jobject time) {
++HOOK_JNI(jboolean, setLastModifiedTime0, JNIEnv *env, jobject obj, jobject file, jlong time) {
+     jobject redirect = IO::redirectPath(env, file);
+     return orig_setLastModifiedTime0(env, obj, redirect, time);
+ }
+@@ -63,12 +63,35 @@ HOOK_JNI(jboolean, setReadOnly0, JNIEnv *env, jobject obj, jobject file) {
+ }
+ 
+ 
+-HOOK_JNI(jboolean, getSpace0, JNIEnv *env, jobject obj, jobject file, jint t) {
++// VGG: free space is a 64-bit number; as jboolean the app could read almost nothing free.
++HOOK_JNI(jlong, getSpace0, JNIEnv *env, jobject obj, jobject file, jint t) {
+     jobject redirect = IO::redirectPath(env, file);
      return orig_getSpace0(env, obj, redirect, t);
  }
  
++// Virtual GG: up to Android 9, Java's file streams open files by themselves, not through Libcore (OsStub): "/sdcard/..."
++// was listed but could not be opened.
++HOOK_JNI(void, inputOpen0, JNIEnv *env, jobject obj, jstring path) {
++    orig_inputOpen0(env, obj, IO::redirectPath(env, path));
++}
++
++HOOK_JNI(void, outputOpen0, JNIEnv *env, jobject obj, jstring path, jboolean append) {
++    orig_outputOpen0(env, obj, IO::redirectPath(env, path), append);
++}
++
 +// Virtual GG: File.isFile() and isDirectory(). Off for games, as upstream left it; GameGuardian asks it for "/sdcard/..." paths.
 +void UnixFileSystemHook::hookAttributes(JNIEnv *env) {
 +    JniHook::HookJniFun(env, "java/io/UnixFileSystem", "getBooleanAttributes0", "(Ljava/lang/String;)I",
@@ -60,7 +86,14 @@ index 50962fc..7c5cbc3 100644
 +}
 +
  void UnixFileSystemHook::init(JNIEnv *env) {
++    if (android_get_device_api_level() <= 28) {
++        JniHook::HookJniFun(env, "java/io/FileInputStream", "open0", "(Ljava/lang/String;)V",
++                            (void *) new_inputOpen0, (void **) (&orig_inputOpen0), false);
++        JniHook::HookJniFun(env, "java/io/FileOutputStream", "open0", "(Ljava/lang/String;Z)V",
++                            (void *) new_outputOpen0, (void **) (&orig_outputOpen0), false);
++    }
      const char *className = "java/io/UnixFileSystem";
+     
      
 diff --git a/Bcore/src/main/cpp/Hook/UnixFileSystemHook.h b/Bcore/src/main/cpp/Hook/UnixFileSystemHook.h
 index 8e6a2d1..df0e01c 100644
@@ -73,6 +106,22 @@ index 8e6a2d1..df0e01c 100644
 +    static void hookAttributes(JNIEnv *env);
  };
  
+ 
+diff --git a/Bcore/src/main/cpp/hidden_api.cpp b/Bcore/src/main/cpp/hidden_api.cpp
+index 4d2bc34..eae667f 100644
+--- a/Bcore/src/main/cpp/hidden_api.cpp
++++ b/Bcore/src/main/cpp/hidden_api.cpp
+@@ -15,8 +15,9 @@ bool disable_hidden_api(JNIEnv *env) {
+     long android_version = std::strtol(version_str, nullptr, 10);
+ 
+     
+-    if (android_version < 29) {
+-        ALOGD("HiddenAPI: Android version < 29, no need to disable");
++    // VGG: the restrictions started in Android 9 (28). Skipping it there left EXECUTE_TRANSACTION unreadable and the engine dead.
++    if (android_version < 28) {
++        ALOGD("HiddenAPI: Android version < 28, no need to disable");
+         return true;
+     }
  
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java b/Bcore/src/main/java/top/niunaijun/blackbox/BlackBoxCore.java
 index d0de2dc..c9ea9c9 100644
@@ -281,6 +330,53 @@ index d0de2dc..c9ea9c9 100644
  
      @SuppressWarnings("deprecation")
      private static String getProcessName(Context context) {
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/app/BActivityThread.java b/Bcore/src/main/java/top/niunaijun/blackbox/app/BActivityThread.java
+index fb2d6f1..83ad40c 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/app/BActivityThread.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/app/BActivityThread.java
+@@ -1027,6 +1027,9 @@ public class BActivityThread extends IBActivityThread.Stub {
+     private void installProviders(Context context, String processName, List<ProviderInfo> provider) {
+         long origId = Binder.clearCallingIdentity();
+         try {
++            // VGG: Android starts them by initOrder, highest first; Firebase and others depend on it.
++            provider = new java.util.ArrayList<>(provider);
++            Collections.sort(provider, (a, b) -> Integer.compare(b.initOrder, a.initOrder));
+             for (ProviderInfo providerInfo : provider) {
+                 try {
+                     // Skip known anti-virtual-environment detection providers.
+@@ -1038,7 +1041,8 @@ public class BActivityThread extends IBActivityThread.Stub {
+                             providerInfo.processName.equals(context.getPackageName()) || providerInfo.multiprocess) {
+                         installProvider(BlackBoxCore.mainThread(), context, providerInfo, null);
+                     }
+-                } catch (Throwable ignored) {
++                } catch (Throwable e) {
++                    Slog.e(TAG, "VGG: provider " + providerInfo.name + " did not start", e.getCause() != null ? e.getCause() : e);
+                 }
+             }
+         } finally {
+@@ -1137,6 +1141,22 @@ public class BActivityThread extends IBActivityThread.Stub {
+                 newIntent = intent;
+             }
+             Object mainThread = BlackBoxCore.mainThread();
++            if (Build.VERSION.SDK_INT >= 31) {
++                // VGG: since Android 12 it takes the activity record; none of the older signatures exists.
++                try {
++                    Object record = BRActivityThread.get(mainThread).mActivities().get(token);
++                    if (record == null) return;
++                    Method handle = mainThread.getClass().getDeclaredMethod("handleNewIntent", record.getClass(), java.util.List.class);
++                    handle.setAccessible(true);
++                    handle.invoke(mainThread, record, Collections.singletonList(newIntent));
++                } catch (ReflectiveOperationException e) {
++                    Throwable cause = e.getCause();
++                    if (cause instanceof RuntimeException) throw (RuntimeException) cause; // the app's own onNewIntent failed
++                    if (cause instanceof Error) throw (Error) cause;
++                    Slog.e(TAG, "VGG: new intent not delivered", e);
++                }
++                return;
++            }
+             if (BRActivityThread.get(BlackBoxCore.mainThread())._check_performNewIntents(null, null) != null) {
+                 BRActivityThread.get(mainThread).performNewIntents(
+                         token,
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/app/LauncherActivity.java b/Bcore/src/main/java/top/niunaijun/blackbox/app/LauncherActivity.java
 index a1956f6..803ae8f 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/app/LauncherActivity.java
@@ -860,6 +956,22 @@ index 06bdceb..50903c8 100644
              onPackageInstalled(bPackageSettings.pkg.packageName, userId);
              return result;
          } catch (Throwable t) {
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/PackageManagerCompat.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/PackageManagerCompat.java
+index ab9983b..7ce6d36 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/PackageManagerCompat.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/PackageManagerCompat.java
+@@ -194,6 +194,11 @@ public class PackageManagerCompat {
+             base = BlackBoxCore.getContext().getPackageManager().getPackageInfo(p.packageName, flags);
+         } catch (PackageManager.NameNotFoundException ignored) {
+         }
++        // VGG: the parts of the app on the phone. Without the names, Play's library concludes the install is incomplete and closes the app.
++        if (base != null && p.installOption.isFlag(InstallOption.FLAG_SYSTEM)) {
++            pi.splitNames = base.splitNames;
++            pi.splitRevisionCodes = base.splitRevisionCodes;
++        }
+         if ((flags & PackageManager.GET_SIGNATURES) != 0) {
+             if (base == null) {
+                 pi.signatures = p.mSignatures;
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/Settings.java b/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/Settings.java
 index 33edc28..2422f6b 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/core/system/pm/Settings.java
@@ -1241,11 +1353,72 @@ index 5cffce0..03be29a 100644
      }
  
      public int startActivityAms(int userId, Intent intent, String resolvedType, IBinder resultTo, String resultWho, int requestCode, int flags, Bundle options) {
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/hook/ClassInvocationStub.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/hook/ClassInvocationStub.java
+index 6c72178..3a8770f 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/hook/ClassInvocationStub.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/fake/hook/ClassInvocationStub.java
+@@ -126,7 +126,12 @@ public abstract class ClassInvocationStub implements InvocationHandler, IInjectH
+         if (result != null) {
+             return result;
+         }
+-        result = methodHook.hook(mBase, method, args);
++        try {
++            result = methodHook.hook(mBase, method, args);
++        } catch (java.lang.reflect.InvocationTargetException e) {
++            // VGG: the app must get what the system threw (it may catch SecurityException), not the reflection wrapper.
++            throw e.getCause() != null ? e.getCause() : e;
++        }
+         result = methodHook.afterHook(result);
+         return result;
+     }
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/HCallbackProxy.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/HCallbackProxy.java
+index 0b7fa44..7c22e22 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/HCallbackProxy.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/HCallbackProxy.java
+@@ -172,10 +172,13 @@ public class HCallbackProxy implements IInjectHook, Handler.Callback {
+             int taskId = BRIActivityManager.get(BRActivityManagerNative.get().getDefault()).getTaskForActivity(token, false);
+             BlackBoxCore.getBActivityManager().onActivityCreated(taskId, token, stubRecord.mActivityRecord);
+ 
+-            if(BuildCompat.isTiramisu()){
++            // VGG: isTiramisu() is already true on 12L (32), which still launches from the record, like 12.
++            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                 LaunchActivityItemContext launchActivityItemContext = BRLaunchActivityItem.get(r);
+                 launchActivityItemContext._set_mIntent(stubRecord.mTarget);
+                 launchActivityItemContext._set_mInfo(activityInfo);
++                // VGG: without this the engine never hears that a screen closed, and reopening it did nothing.
++                checkActivityClient();
+             } else if (BuildCompat.isS()) {
+                 Object record = BRActivityThread.get(BlackBoxCore.mainThread()).getLaunchingActivity(token);
+                 ActivityThreadActivityClientRecordContext clientRecordContext = BRActivityThreadActivityClientRecord.get(record);
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IActivityManagerProxy.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IActivityManagerProxy.java
-index 333c3e9..c1dc2d5 100644
+index 333c3e9..e79ac9f 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IActivityManagerProxy.java
 +++ b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IActivityManagerProxy.java
-@@ -540,14 +540,27 @@ public class IActivityManagerProxy extends ClassInvocationStub {
+@@ -115,17 +115,12 @@ public class IActivityManagerProxy extends ClassInvocationStub {
+             Slog.w(TAG, "ActivityManager invoke: SecurityException in " + methodName + ", returning safe default", e);
+             
+             
+-            if (methodName.startsWith("set") || methodName.startsWith("update")) {
+-                return null; 
+-            } else if (methodName.startsWith("get") || methodName.startsWith("query")) {
+-                return null; 
+-            } else if (methodName.startsWith("start") || methodName.startsWith("bind")) {
+-                return false; 
+-            } else if (methodName.startsWith("stop") || methodName.startsWith("unbind")) {
+-                return true; 
+-            } else {
+-                return null; 
+-            }
++// VGG: in the type the method answers with; "false" for bindService, which answers a number, crashed the app.
++            Class<?> type = method.getReturnType();
++            if (type == int.class) return 0;
++            if (type == long.class) return 0L;
++            if (type == boolean.class) return methodName.startsWith("stop") || methodName.startsWith("unbind");
++            return null;
+         } catch (Exception e) {
+             Slog.e(TAG, "ActivityManager invoke: Unexpected error in " + method.getName(), e);
+             return super.invoke(proxy, method, args);
+@@ -540,14 +535,27 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                                  intent,
                                  BActivityThread.getUserId()
                          );
@@ -1273,7 +1446,7 @@ index 333c3e9..c1dc2d5 100644
                  }
              }
              IInterface invoke = (IInterface) method.invoke(who, args);
-@@ -561,6 +574,23 @@ public class IActivityManagerProxy extends ClassInvocationStub {
+@@ -561,6 +569,23 @@ public class IActivityManagerProxy extends ClassInvocationStub {
              return invoke;
          }
  
@@ -1297,7 +1470,7 @@ index 333c3e9..c1dc2d5 100644
          private int getIntentsIndex(Object[] args) {
              for (int i = 0; i < args.length; i++) {
                  if (args[i] instanceof Intent[]) {
-@@ -695,7 +725,14 @@ public class IActivityManagerProxy extends ClassInvocationStub {
+@@ -695,7 +720,14 @@ public class IActivityManagerProxy extends ClassInvocationStub {
  
          @Override
          protected Object hook(Object who, Method method, Object[] args) throws Throwable {
@@ -1313,6 +1486,52 @@ index 333c3e9..c1dc2d5 100644
          }
      }
  
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IAppOpsManagerProxy.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IAppOpsManagerProxy.java
+index 5f56c4f..7f65f37 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IAppOpsManagerProxy.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IAppOpsManagerProxy.java
+@@ -51,7 +51,7 @@ public class IAppOpsManagerProxy extends BinderInvocationStub {
+             methodName.startsWith("note") || 
+             methodName.startsWith("start")) {
+             Slog.d(TAG, "AppOps invoke: Bypassing system for " + methodName + ", allowing operation");
+-            return AppOpsManager.MODE_ALLOWED;
++            return allowed(method, args);
+         }
+         
+         
+@@ -68,12 +68,30 @@ public class IAppOpsManagerProxy extends BinderInvocationStub {
+         } catch (SecurityException e) {
+             
+             Slog.w(TAG, "AppOps invoke: SecurityException caught for " + methodName + ", allowing operation", e);
+-            return AppOpsManager.MODE_ALLOWED;
++            return allowed(method, args);
+         } catch (Exception e) {
+             Slog.e(TAG, "AppOps invoke: Error in method " + methodName, e);
+             
+-            return AppOpsManager.MODE_ALLOWED;
++            return allowed(method, args);
++        }
++    }
++
++    /** VGG: "allowed" in the type each method answers with. Since Android 12 some answer a SyncNotedAppOp, not a number. */
++    private static Object allowed(Method method, Object[] args) {
++        Class<?> type = method.getReturnType();
++        if (type == int.class) return AppOpsManager.MODE_ALLOWED;
++        if (type == boolean.class) return false;
++        if (type.getName().equals("android.app.SyncNotedAppOp")) {
++            int op = args != null && args.length > 0 && args[0] instanceof Integer ? (Integer) args[0] : 0;
++            try {
++                java.lang.reflect.Constructor<?> create = type.getDeclaredConstructor(int.class, int.class, String.class, String.class);
++                create.setAccessible(true);
++                return create.newInstance(AppOpsManager.MODE_ALLOWED, op, null, BlackBoxCore.getHostPkg());
++            } catch (ReflectiveOperationException e) {
++                Slog.e(TAG, "VGG: no answer for " + method.getName(), e);
++            }
+         }
++        return null;
+     }
+ 
+     @Override
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IConnectivityManagerProxy.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IConnectivityManagerProxy.java
 index 1a0c97f..1f163aa 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IConnectivityManagerProxy.java
@@ -3216,7 +3435,7 @@ index 71cc2cc..d0974af 100644
      }
  
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IPackageManagerProxy.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IPackageManagerProxy.java
-index 517d9ff..f4d4bbf 100644
+index 517d9ff..5edbd0d 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IPackageManagerProxy.java
 +++ b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IPackageManagerProxy.java
 @@ -132,12 +132,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
@@ -3233,7 +3452,13 @@ index 517d9ff..f4d4bbf 100644
              PackageInfo packageInfo = BlackBoxCore.getBPackageManager().getPackageInfo(packageName, flags, BlackBoxCore.getUserId());
              if (packageInfo != null) {
                  
-@@ -159,23 +154,6 @@ public class IPackageManagerProxy extends BinderInvocationStub {
+@@ -154,27 +149,28 @@ public class IPackageManagerProxy extends BinderInvocationStub {
+                 }
+                 return packageInfo;
+             }
+-            if (AppSystemEnv.isOpenPackage(packageName)) {
++            if (AppSystemEnv.isOpenPackage(packageName) || isCurrentWebView(packageName)) {
+                 return method.invoke(who, args);
              }
              return null;
          }
@@ -3253,11 +3478,43 @@ index 517d9ff..f4d4bbf 100644
 -            
 -            Slog.d(TAG, "GetPackageInfo: Providing fake Google Play Services info");
 -            return packageInfo;
--        }
++
++        /** VGG: the phone may use Chrome or another app as its WebView; ads and consent forms need to find it. */
++        private static boolean isCurrentWebView(String packageName) {
++            if (packageName == null || android.os.Build.VERSION.SDK_INT < 26 || !packageName.equals("com.android.chrome") && !packageName.contains("webview")) return false;
++            try {
++                PackageInfo current = android.webkit.WebView.getCurrentWebViewPackage();
++                return current != null && packageName.equals(current.packageName);
++            } catch (Throwable e) { return false; }
++        }
++    }
++
++    /** VGG: the person allowed Virtual GG, to read the games' OBB folder; that is not a permission for the apps inside. */
++    @ProxyMethod("canRequestPackageInstalls")
++    public static class CanRequestPackageInstalls extends MethodHook {
++        @Override
++        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
++            return false;
+         }
      }
  
-     @ProxyMethod("getPackageUid")
-@@ -368,8 +346,18 @@ public class IPackageManagerProxy extends BinderInvocationStub {
+@@ -340,15 +336,6 @@ public class IPackageManagerProxy extends BinderInvocationStub {
+         }
+     }
+ 
+-    @ProxyMethod("canRequestPackageInstalls")
+-    public static class CanRequestPackageInstalls extends MethodHook {
+-        @Override
+-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+-            MethodParameterUtils.replaceFirstAppPkg(args);
+-            return method.invoke(who, args);
+-        }
+-    }
+-
+     @ProxyMethod("getPackagesForUid")
+     public static class GetPackagesForUid extends MethodHook {
+         @Override
+@@ -368,8 +355,18 @@ public class IPackageManagerProxy extends BinderInvocationStub {
      public static class GetInstallerPackageName extends MethodHook {
          @Override
          protected Object hook(Object who, Method method, Object[] args) throws Throwable {
@@ -3353,6 +3610,32 @@ index 281ed3c..0827ded 100644
              } catch (Throwable t) {
                  return method.invoke(who, args);
              }
+diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/context/providers/ContentProviderStub.java b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/context/providers/ContentProviderStub.java
+index 65efb71..2957456 100644
+--- a/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/context/providers/ContentProviderStub.java
++++ b/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/context/providers/ContentProviderStub.java
+@@ -58,16 +58,11 @@ public class ContentProviderStub extends ClassInvocationStub implements BContent
+         } else {
+             
+             if (args != null && args.length > 0) {
+-                for (int i = 0; i < args.length; i++) {
+-                    Object arg = args[i];
+-                    if (arg instanceof String) {
+-                        String strArg = (String) arg;
+-                        
+-                        if (!isSystemProviderAuthority(strArg)) {
+-                            
+-                            args[i] = mAppPkg;
+-                        }
+-                    }
++// VGG: only the caller's name is ours to change (first argument up to Android 11, where its tag follows it).
++                // Changing every text also replaced file modes, types and ids.
++                if (args[0] instanceof String && !isSystemProviderAuthority((String) args[0])) {
++                    args[0] = mAppPkg;
++                    if (args.length > 1 && args[1] instanceof String) args[1] = null;
+                 }
+                 
+                 AttributionSourceUtils.fixAttributionSourceInArgs(args);
 diff --git a/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyBroadcastReceiver.java b/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyBroadcastReceiver.java
 index b6d5cfb..9c1a28c 100644
 --- a/Bcore/src/main/java/top/niunaijun/blackbox/proxy/ProxyBroadcastReceiver.java

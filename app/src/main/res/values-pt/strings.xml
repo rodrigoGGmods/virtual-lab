@@ -262,4 +262,25 @@
         <item quantity="one">%d pasta não aparece na lista.</item>
         <item quantity="other">%d pastas não aparecem na lista.</item>
     </plurals>
+    <string name="guest_crash_title">%1$s fechou sozinho</string>
+    <string name="guest_crash_error">Ocorreu um erro dentro do app.</string>
+    <string name="guest_crash_anr">O app parou de responder.</string>
+    <string name="guest_crash_memory">O celular ficou sem memória RAM e o Android fechou o app.</string>
+    <string name="guest_crash_early">O app se fechou logo depois de abrir. Não sabemos a causa; pode ser uma verificação do próprio app.</string>
+    <string name="guest_crash_engine">O espaço virtual falhou enquanto o app estava aberto.</string>
+    <string name="guest_crash_unnamed">Um app</string>
+    <string name="err_only_32bit">Este app é só de 32 bits, e o Virtual GG roda apenas apps de 64 bits. Procure uma versão de 64 bits do app.</string>
+    <string name="err_split_missing">Este arquivo está incompleto: é só uma parte do app. Instale o app no celular e adicione por “Adicionar app”.</string>
+    <string name="obb_card_title">Copiar arquivos grandes dos jogos</string>
+    <string name="obb_card_text">Alguns jogos precisam de arquivos grandes que o Google Play não entrega dentro do espaço virtual. Abra o jogo no celular, espere o download dele terminar e permita o acesso: o Virtual GG copia os arquivos, usando espaço extra. Pode não resolver em todos os jogos.\n\nNo Android 11 ou mais recente, o Android só abre essa pasta para quem pode instalar apps; o Virtual GG usa essa permissão só para ler a pasta.</string>
+    <string name="obb_allow">Permitir acesso</string>
+    <string name="obb_allow_desc">Permitir o acesso aos arquivos dos jogos. Abre os pedidos de permissão do Android.</string>
+    <string name="obb_dismiss_desc">Agora não. Oculta este aviso até você adicionar outro app.</string>
+    <string name="obb_copying">Copiando os arquivos de %1$s… %2$d%%</string>
+    <string name="obb_done">Os arquivos de %1$s foram copiados para o espaço virtual.</string>
+    <string name="obb_no_space">Não há espaço para copiar os arquivos de %1$s. O celular precisa ter %2$s livres.</string>
+    <string name="obb_failed">Não foi possível copiar os arquivos de %1$s\n%2$s\nVocê ainda pode abrir o jogo, mas ele pode pedir esses arquivos.</string>
+    <string name="obb_imported">O arquivo foi adicionado a %1$s no espaço virtual.</string>
+    <string name="obb_no_game">O jogo deste arquivo não está no espaço virtual (%1$s). Adicione o jogo primeiro e depois escolha o arquivo de novo.</string>
+    <string name="obb_bad_name">Não foi possível saber de qual jogo é este arquivo .obb. Use o arquivo com o nome original, como main.12.com.example.game.obb.</string>
 </resources>

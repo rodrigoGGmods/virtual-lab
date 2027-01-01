@@ -8,8 +8,10 @@ import java.io.File;
 import java.io.FileNotFoundException;
 
 /** Files offered by PickerActivity. */
-public final class DocsProvider extends ContentProvider {
-    @Override public boolean onCreate() { return true; }
+public class DocsProvider extends ContentProvider {
+    /** Order in which Android (or the engine) started this app's providers. */
+    static final StringBuilder order = new StringBuilder();
+    @Override public boolean onCreate() { order.append(getClass().getSimpleName()).append(' '); return true; }
     @Override public Cursor query(Uri uri, String[] columns, String where, String[] args, String order) {
         MatrixCursor cursor = new MatrixCursor(new String[]{"_display_name"}); cursor.addRow(new Object[]{uri.getLastPathSegment()}); return cursor;
     }

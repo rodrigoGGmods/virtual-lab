@@ -15,7 +15,7 @@ final class Redactor {
     private static final Pattern JWT = Pattern.compile("\\beyJ[A-Za-z0-9_-]{5,}\\.[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]*)?");
     /** name=value, name: value and "name":"value", also with a prefix or suffix (access_token, sessionId, X-Api-Key). */
     private static final Pattern NAMED = Pattern.compile("(?i)((?:token|passw(?:or)?d|passwd|secret|session|credential|api[_-]?key"
-        + "|auth(?:[_-]?(?:code|key))?|signature|ticket)(?:[_-]?(?:id|key|value))?)(\\\\?[\"']?\\s*(?:=|:|%3D)\\s*)"
+        + "|auth(?:[_-]?(?:code|key))?|signature|ticket)(?:[_-]?(?:id|key|value))?)(\\\\?[\"']?\\s*(?:=|:(?!:)|%3D)\\s*)"
         + "(?:\\\\?\"[^\"\\r\\n]*\"|'[^'\\r\\n]*'|[^\\s,;\"'&)}\\]]+)");
     /** ?code=... that a browser login returns. */
     private static final Pattern URL_CODE = Pattern.compile("(?i)([?&#](?:code|state|key|sig|sid|pwd|pass)=)[^\\s&#\"']+");

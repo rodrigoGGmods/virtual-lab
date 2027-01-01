@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <queries><package android:name="com.android.vending" /></queries>
     <application android:label="Sonda GameGuardian" android:allowBackup="false">
         <activity android:name=".ProbeActivity" android:exported="true">
@@ -8,6 +9,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".TopActivity" android:exported="false" android:launchMode="singleTask" />
         <activity android:name=".ReturnActivity" android:exported="false" />
         <receiver android:name=".ProbeReceiver" android:exported="false" />
         <service android:name=".ProbeService" android:exported="false" />
@@ -21,6 +23,8 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+        <provider android:name=".FirstProvider" android:authorities="br.com.virtuallab.motorprobe.late" android:exported="false" android:initOrder="1" />
+        <provider android:name=".EarlyProvider" android:authorities="br.com.virtuallab.motorprobe.early" android:exported="false" android:initOrder="100" />
         <provider android:name=".DocsProvider" android:authorities="br.com.virtuallab.motorprobe.docs" android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>

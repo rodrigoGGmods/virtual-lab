@@ -865,3 +865,109 @@ Especificação do agente de design a pedido do usuário (30/12/2026). Muda a se
 - **Editor de texto**: tudo que não é `.lua`. Sem cores, sem repetir indentação no Enter, quebra de linha ligada por padrão, em preferência separada. A dica ao salvar lembra que um script pode gravar por cima.
 - **Voltar ao editor**: se o arquivo mudou e não há mudanças pendentes, abre a versão nova com a faixa `editor_reloaded`. Com mudanças, não mexe; ao salvar, pergunta, com **Abrir versão nova** como opção neutra.
 - **Fora desta versão**: buscar no texto (candidata à próxima), abrir pastas, criar arquivo, duplicar, excluir em lote, salvar sozinho e botão Executar.
+
+
+## 0.23.0: jogo que fechou e avisos de compatibilidade
+
+Especificação do agente de design (01/01/2027). Substitui a regra de “Nome Virtual GG e relatório de erro” que impedia qualquer cartão para processos convidados. Nenhum componente, cor ou ícone novo.
+
+### 1. Cartão “{app} fechou sozinho”
+
+- **Lugar**: o mesmo espaço e a mesma posição na fila do cartão de fechamento (CRASH). Mesmo visual de `showCrash`: rótulo `crash_label`, título `guest_crash_title` (16sp, `accessibilityHeading`) e **uma** linha de motivo 14sp MUTED. Sem DANGER, WARNING ou ACCENT. Não é região viva.
+- **Nome**: o que aparece na lista do espaço virtual. Sem nome conhecido, usar `guest_crash_unnamed`; nunca mostrar o nome do pacote.
+- **Motivo**:
+
+| Tipo | Quando | Texto |
+|---|---|---|
+| ERROR | erro Java ou nativo dentro do app | `guest_crash_error` |
+| ANR | parou de responder | `guest_crash_anr` |
+| MEMORY | o Android fechou por falta de memória RAM | `guest_crash_memory` |
+| EARLY_EXIT | fechou a si mesmo logo após abrir; causa desconhecida | `guest_crash_early` |
+| ENGINE | o espaço virtual falhou | `guest_crash_engine` |
+
+- **Botões**, empilhados como hoje: **Enviar erro ao desenvolvedor** (`send_error`, SECONDARY, mesma preparação e prévia) e **Descartar** (`crash_dismiss`, QUIET). Descrições: `crash_send_desc` e `crash_dismiss_desc`. Cancelar a prévia mantém o cartão; abrir o e-mail ou descartar encerra aquele fechamento para sempre.
+- **Relatório**: o bloco `Error:` começa com o app convidado e o tipo, em inglês, para não parecer erro do Virtual GG.
+- **Quando não mostrar**: o usuário fechou o app; o app foi removido ou atualizado; o Android encerrou o app em segundo plano. Só o fechamento mais recente gera cartão. Se o app for removido do espaço, o cartão pendente some.
+
+**Prioridade do Virtual GG**: se houver também um fechamento do próprio Virtual GG, mostrar primeiro o cartão dele (`crash_title`). O do app entra no mesmo lugar depois que o primeiro for enviado ou descartado. Exceção: um ENGINE pendente junto com o fechamento do Virtual GG é o mesmo problema; mostrar só o do Virtual GG. Na troca, redesenhar o cartão: `renderCards` não o refaz quando o espaço CRASH já está visível.
+
+**App com aviso de licença do Google Play** (`playLicense`): o fechamento é esperado e não é erro do Virtual GG. Em qualquer tipo, a linha de motivo passa a ser `license_notice` e o cartão tem só **Descartar**. “Relatar um problema” continua disponível na tela.
+
+### 2. Avisos ao adicionar
+
+Na linha de estado, com o prefixo que já existe (`add_file_failed` ou `add_failed_named`) e cor WARNING. Usar `say`, não `sayError`: é um limite conhecido, então não aparece **Enviar erro ao desenvolvedor**. Sem diálogo e sem “Adicionar mesmo assim”.
+
+- **App só de 32 bits** (`err_only_32bit`): vale para “Adicionar app” e “Arquivo APK”. App sem código nativo não recebe este aviso.
+- **APK que é só uma parte do app** (`err_split_missing`): vale para “Arquivo APK”. O nome entre aspas deve ser igual a `add_app` em cada idioma.
+
+### 3. O que não fazer
+
+- Não prometer correção, não pedir para “tentar até funcionar” e não afirmar a causa em EARLY_EXIT.
+- Não sugerir contornar verificações, licença ou anti-cheat, nem indicar sites para baixar APK.
+- Não mostrar sinal, código de saída, stack ou nome de processo no cartão.
+
+### 4. Textos
+
+Apóstrofos já escapados para `strings.xml`. Hindi: *não revisado por falante nativo*.
+
+| Chave | values (en) | values-pt | values-es | values-hi |
+|---|---|---|---|---|
+| `guest_crash_title` | %1$s closed on its own | %1$s fechou sozinho | %1$s se cerró inesperadamente | %1$s अपने-आप बंद हो गया |
+| `guest_crash_error` | An error happened inside the app. | Ocorreu um erro dentro do app. | Ocurrió un error dentro de la app. | ऐप के अंदर एक एरर आया। |
+| `guest_crash_anr` | The app stopped responding. | O app parou de responder. | La app dejó de responder. | ऐप ने जवाब देना बंद कर दिया। |
+| `guest_crash_memory` | The phone ran out of RAM and Android closed the app. | O celular ficou sem memória RAM e o Android fechou o app. | El teléfono se quedó sin memoria RAM y Android cerró la app. | फ़ोन की RAM कम पड़ गई और Android ने ऐप बंद कर दिया। |
+| `guest_crash_early` | The app closed itself right after opening. We don\'t know why; it may be a check by the app itself. | O app se fechou logo depois de abrir. Não sabemos a causa; pode ser uma verificação do próprio app. | La app se cerró justo después de abrirse. No sabemos la causa; puede ser una verificación de la propia app. | ऐप खुलते ही खुद बंद हो गया। वजह पता नहीं है; यह ऐप की अपनी जाँच हो सकती है। |
+| `guest_crash_engine` | The virtual space failed while the app was open. | O espaço virtual falhou enquanto o app estava aberto. | El espacio virtual falló mientras la app estaba abierta. | ऐप खुला होने के दौरान वर्चुअल स्पेस में गड़बड़ी हुई। |
+| `guest_crash_unnamed` | An app | Um app | Una app | कोई ऐप |
+| `err_only_32bit` | This app is 32-bit only, and Virtual GG runs only 64-bit apps. Look for a 64-bit version of the app. | Este app é só de 32 bits, e o Virtual GG roda apenas apps de 64 bits. Procure uma versão de 64 bits do app. | Esta app es solo de 32 bits, y Virtual GG ejecuta únicamente apps de 64 bits. Busca una versión de 64 bits de la app. | यह ऐप सिर्फ़ 32-बिट है, और Virtual GG सिर्फ़ 64-बिट ऐप चलाता है। ऐप का 64-बिट वर्शन ढूँढें। |
+| `err_split_missing` | This file is incomplete: it\'s only one part of the app. Install the app on the phone and add it with “Add app”. | Este arquivo está incompleto: é só uma parte do app. Instale o app no celular e adicione por “Adicionar app”. | Este archivo está incompleto: es solo una parte de la app. Instala la app en el teléfono y agrégala con “Agregar app”. | यह फ़ाइल अधूरी है: यह ऐप का सिर्फ़ एक हिस्सा है। ऐप को फ़ोन में इंस्टॉल करें और “ऐप जोड़ें” से जोड़ें। |
+
+**Revisão por captura obrigatória**: cada tipo, app com licença, app sem nome, troca do cartão do Virtual GG para o do app, e os dois avisos ao adicionar; em 1,0 e 1,5, incluindo hindi, e com TalkBack.
+
+### 5. Arquivos grandes do jogo (OBB)
+
+Pedido do usuário para a 0.23.0. O Google Play não entrega esses arquivos dentro do espaço virtual. O Virtual GG copia o que o jogo já baixou no celular. Nunca prometer que isso resolve todos os jogos: alguns usam outra forma de entrega, que não dá para copiar. Nenhum componente ou cor novos.
+
+**Cartão de acesso**
+- **Fila**: atualização, sobreposição, fechamento, **arquivos do jogo**, Google Play Services, segundo plano. Continua um aviso por vez.
+- **Quando**: há pelo menos um app vindo do celular que não é o GameGuardian, falta acesso e o aviso não foi dispensado. Sem acesso não dá para saber se o jogo tem esses arquivos; o texto diz “alguns jogos” e não cita o nome do jogo.
+- **Visual**: o do cartão “segundo plano”, sem o rótulo de 13sp: título `obb_card_title` (16sp, `accessibilityHeading`), texto `obb_card_text` (14sp MUTED), **Permitir acesso** (`obb_allow`, SECONDARY, descrição `obb_allow_desc`) e **Agora não** (`update_not_now`, QUIET, descrição `obb_dismiss_desc`). Mesma regra de empilhar com fonte acima de 1,25. Não é região viva.
+- **Permitir acesso**: pedir primeiro o armazenamento; depois, no Android 11 ou mais recente, abrir a tela “instalar apps desconhecidos” do Virtual GG. Pedir só o que falta. Se o usuário recusar, o cartão continua, sem mensagem de erro e sem insistir.
+- **Volta**: o Android pode reiniciar o Virtual GG. O cartão é decidido pelo acesso real em cada `onResume`, não por memória da tela. Com o acesso completo, ele some; a cópia acontece ao abrir o jogo.
+- **Agora não** vale até adicionar outro app, como no cartão do Google Play Services.
+
+**Andamento** (linha de estado, MUTED, com o indicador de andamento que já existe)
+- `obb_copying` ao adicionar e ao abrir, só se houver algo para copiar. Ao abrir, o jogo abre quando a cópia terminar. Os botões ficam desabilitados como nas outras operações.
+- TalkBack: anunciar o início e o resultado, não cada porcentagem.
+- Se o tamanho do arquivo escolhido for desconhecido, usar `adding_file`; nunca mostrar porcentagem inventada.
+
+**Resultado** (linha de estado)
+- **Concluída**: `obb_done`, SUCCESS. Sem arquivos para copiar: não dizer nada.
+- **Sem espaço**: `obb_no_space`, WARNING, com `say` (sem botão de enviar erro). O tamanho é o espaço livre necessário, formatado por `Formatter.formatFileSize`.
+- **Falha**: `obb_failed`, WARNING, com `sayError`.
+- Sem espaço ou com falha, o app continua adicionado e o jogo abre mesmo assim. A mensagem continua na tela quando o usuário voltar.
+
+**Arquivo .obb pelo botão “Arquivo APK”**
+- O botão e os textos dele não mudam. Aceita `main.N.pacote.obb` e `patch.N.pacote.obb`; não exige o acesso do cartão.
+- Importado: `obb_imported`, SUCCESS. Jogo fora do espaço: `obb_no_game`, WARNING. Nome não reconhecido: `obb_bad_name`, WARNING. Os dois avisos usam `say`. Falta de espaço e falha usam os mesmos textos acima.
+
+**Não fazer**: não alterar os arquivos do celular, não oferecer download de OBB, não indicar sites e não dizer que o jogo vai funcionar depois da cópia.
+
+Apóstrofos e `%%` já escapados para `strings.xml`. Hindi: *não revisado por falante nativo*.
+
+| Chave | values (en) | values-pt | values-es | values-hi |
+|---|---|---|---|---|
+| `obb_card_title` | Copy large game files | Copiar arquivos grandes dos jogos | Copiar archivos grandes de los juegos | गेम की बड़ी फ़ाइलें कॉपी करें |
+| `obb_card_text` | Some games need large files that Google Play doesn\'t deliver inside the virtual space. Open the game on the phone, wait for its download to finish and allow access: Virtual GG copies the files, using extra space. It may not work for every game.\n\nOn Android 11 or newer, Android only opens this folder to apps allowed to install apps; Virtual GG uses that permission only to read the folder. | Alguns jogos precisam de arquivos grandes que o Google Play não entrega dentro do espaço virtual. Abra o jogo no celular, espere o download dele terminar e permita o acesso: o Virtual GG copia os arquivos, usando espaço extra. Pode não resolver em todos os jogos.\n\nNo Android 11 ou mais recente, o Android só abre essa pasta para quem pode instalar apps; o Virtual GG usa essa permissão só para ler a pasta. | Algunos juegos necesitan archivos grandes que Google Play no entrega dentro del espacio virtual. Abre el juego en el teléfono, espera a que termine su descarga y permite el acceso: Virtual GG copia los archivos y usa espacio extra. Puede no funcionar con todos los juegos.\n\nEn Android 11 o posterior, Android solo abre esta carpeta a las apps que pueden instalar apps; Virtual GG usa ese permiso solo para leer la carpeta. | कुछ गेम को बड़ी फ़ाइलें चाहिए जो Google Play वर्चुअल स्पेस के अंदर नहीं देता। फ़ोन में गेम खोलें, उसका डाउनलोड पूरा होने दें और एक्सेस की अनुमति दें: Virtual GG फ़ाइलें कॉपी करता है, जिसमें अतिरिक्त जगह लगती है। हो सकता है कि यह हर गेम में काम न करे।\n\nAndroid 11 या नए वर्शन में Android यह फ़ोल्डर सिर्फ़ उन ऐप के लिए खोलता है जिन्हें ऐप इंस्टॉल करने की अनुमति है; Virtual GG इस अनुमति का इस्तेमाल सिर्फ़ फ़ोल्डर पढ़ने के लिए करता है। |
+| `obb_allow` | Allow access | Permitir acesso | Permitir acceso | एक्सेस दें |
+| `obb_allow_desc` | Allow access to the game files. Opens the Android permission requests. | Permitir o acesso aos arquivos dos jogos. Abre os pedidos de permissão do Android. | Permitir el acceso a los archivos de los juegos. Abre las solicitudes de permiso de Android. | गेम की फ़ाइलों का एक्सेस दें। Android के अनुमति अनुरोध खोलता है। |
+| `obb_dismiss_desc` | Not now. Hides this notice until you add another app. | Agora não. Oculta este aviso até você adicionar outro app. | Ahora no. Oculta este aviso hasta que agregues otra app. | अभी नहीं। दूसरा ऐप जोड़ने तक यह सूचना छिपी रहेगी। |
+| `obb_copying` | Copying the files for %1$s… %2$d%% | Copiando os arquivos de %1$s… %2$d%% | Copiando los archivos de %1$s… %2$d%% | %1$s की फ़ाइलें कॉपी हो रही हैं… %2$d%% |
+| `obb_done` | The files for %1$s were copied to the virtual space. | Os arquivos de %1$s foram copiados para o espaço virtual. | Los archivos de %1$s se copiaron al espacio virtual. | %1$s की फ़ाइलें वर्चुअल स्पेस में कॉपी हो गईं। |
+| `obb_no_space` | Not enough space to copy the files for %1$s. The phone needs %2$s free. | Não há espaço para copiar os arquivos de %1$s. O celular precisa ter %2$s livres. | No hay espacio para copiar los archivos de %1$s. El teléfono necesita %2$s libres. | %1$s की फ़ाइलें कॉपी करने के लिए जगह कम है। फ़ोन में %2$s खाली जगह चाहिए। |
+| `obb_failed` | Couldn\'t copy the files for %1$s\n%2$s\nYou can still open the game, but it may ask for these files. | Não foi possível copiar os arquivos de %1$s\n%2$s\nVocê ainda pode abrir o jogo, mas ele pode pedir esses arquivos. | No se pudieron copiar los archivos de %1$s\n%2$s\nAún puedes abrir el juego, pero puede pedir estos archivos. | %1$s की फ़ाइलें कॉपी नहीं हो सकीं\n%2$s\nआप फिर भी गेम खोल सकते हैं, पर वह ये फ़ाइलें माँग सकता है। |
+| `obb_imported` | The file was added to %1$s in the virtual space. | O arquivo foi adicionado a %1$s no espaço virtual. | El archivo se agregó a %1$s en el espacio virtual. | फ़ाइल वर्चुअल स्पेस में %1$s में जोड़ दी गई। |
+| `obb_no_game` | The game for this file isn\'t in the virtual space (%1$s). Add the game first, then choose the file again. | O jogo deste arquivo não está no espaço virtual (%1$s). Adicione o jogo primeiro e depois escolha o arquivo de novo. | El juego de este archivo no está en el espacio virtual (%1$s). Agrega primero el juego y luego elige el archivo de nuevo. | इस फ़ाइल का गेम वर्चुअल स्पेस में नहीं है (%1$s)। पहले गेम जोड़ें, फिर फ़ाइल दोबारा चुनें। |
+| `obb_bad_name` | Couldn\'t tell which game this .obb file belongs to. Use the file with its original name, like main.12.com.example.game.obb. | Não foi possível saber de qual jogo é este arquivo .obb. Use o arquivo com o nome original, como main.12.com.example.game.obb. | No se pudo saber de qué juego es este archivo .obb. Usa el archivo con su nombre original, como main.12.com.example.game.obb. | पता नहीं चल सका कि यह .obb फ़ाइल किस गेम की है। मूल नाम वाली फ़ाइल इस्तेमाल करें, जैसे main.12.com.example.game.obb। |
+
+**Revisão por captura obrigatória**: cartão (1,0 e 1,5, nos quatro idiomas), cópia ao adicionar e ao abrir, sem espaço, falha e os três resultados do `.obb` escolhido. Testar recusa de cada permissão e reinício do app após a permissão.

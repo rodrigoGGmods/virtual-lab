@@ -138,16 +138,41 @@ final class VirtualSpace {
     static void addInstalled(String packageName) throws Exception {
         IBPackageManagerService service = service();
         if (service.isInstalled(packageName, USER)) return;
+        ApplicationInfo phone = BlackBoxCore.getContext().getPackageManager().getApplicationInfo(packageName, 0);
+        List<File> parts = new ArrayList<>();
+        parts.add(new File(phone.sourceDir));
+        if (phone.splitSourceDirs != null) for (String split : phone.splitSourceDirs) parts.add(new File(split));
+        requireSupported(parts.toArray(new File[0]));
         check(BlackBoxCore.get().installPackageAsUser(packageName, USER), packageName, service);
     }
 
     /** Adds an APK file; the engine keeps its own copy. */
     static String addFile(Context context, File apk) throws Exception {
-        PackageInfo archive = context.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+        PackageInfo archive = context.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_META_DATA);
         if (archive == null) throw new IllegalArgumentException(VirtualLabApplication.text(R.string.err_not_apk));
+        // The store's own mark on an app delivered in parts. With native code inside, someone already joined the parts.
+        if (archive.applicationInfo != null && archive.applicationInfo.metaData != null
+            && archive.applicationInfo.metaData.getBoolean("com.android.vending.splits.required") && !hasNativeCode(apk))
+            throw new KnownLimit(VirtualLabApplication.text(R.string.err_split_missing));
+        requireSupported(apk);
         IBPackageManagerService service = service();
         check(BlackBoxCore.get().installPackageAsUser(apk, USER), archive.packageName, service);
         return archive.packageName;
+    }
+
+    /** Something Virtual GG cannot do, explained to the person; not an error to report. */
+    static final class KnownLimit extends Exception { KnownLimit(String text) { super(text); } }
+
+    private static void requireSupported(File... parts) throws KnownLimit {
+        if (!top.niunaijun.blackbox.utils.AbiUtils.isSupport(parts)) throw new KnownLimit(VirtualLabApplication.text(R.string.err_only_32bit));
+    }
+
+    private static boolean hasNativeCode(File apk) {
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(apk)) {
+            for (java.util.Enumeration<? extends java.util.zip.ZipEntry> all = zip.entries(); all.hasMoreElements(); )
+                if (all.nextElement().getName().startsWith("lib/")) return true;
+        } catch (java.io.IOException ignored) { }
+        return false;
     }
 
     private static void check(InstallResult result, String packageName, IBPackageManagerService service) throws Exception {
@@ -166,6 +191,9 @@ final class VirtualSpace {
         int sync = service().syncWithSystem(packageName);
         if (sync == BPackageManagerService.SYNC_MISSING) throw new OriginalMissing();
         if (sync == BPackageManagerService.SYNC_FAILED) throw new IllegalStateException(VirtualLabApplication.text(R.string.err_sync_failed));
+        // The store also updates its own services, and the space uses the phone's copy of them.
+        if (gmsInstalled()) for (String google : new String[]{GmsCore.GMS_PKG, GmsCore.GSF_PKG, GmsCore.VENDING_PKG})
+            if (service().isInstalled(google, USER)) service().syncWithSystem(google);
         if (!BlackBoxCore.get().launchApk(packageName, USER))
             throw new IllegalStateException(VirtualLabApplication.text(R.string.err_no_launcher));
     }

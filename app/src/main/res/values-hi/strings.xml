@@ -257,4 +257,25 @@
         <item quantity="one">%d फ़ोल्डर सूची में नहीं दिखता।</item>
         <item quantity="other">%d फ़ोल्डर सूची में नहीं दिखते।</item>
     </plurals>
+    <string name="guest_crash_title">%1$s अपने-आप बंद हो गया</string>
+    <string name="guest_crash_error">ऐप के अंदर एक एरर आया।</string>
+    <string name="guest_crash_anr">ऐप ने जवाब देना बंद कर दिया।</string>
+    <string name="guest_crash_memory">फ़ोन की RAM कम पड़ गई और Android ने ऐप बंद कर दिया।</string>
+    <string name="guest_crash_early">ऐप खुलते ही खुद बंद हो गया। वजह पता नहीं है; यह ऐप की अपनी जाँच हो सकती है।</string>
+    <string name="guest_crash_engine">ऐप खुला होने के दौरान वर्चुअल स्पेस में गड़बड़ी हुई।</string>
+    <string name="guest_crash_unnamed">कोई ऐप</string>
+    <string name="err_only_32bit">यह ऐप सिर्फ़ 32-बिट है, और Virtual GG सिर्फ़ 64-बिट ऐप चलाता है। ऐप का 64-बिट वर्शन ढूँढें।</string>
+    <string name="err_split_missing">यह फ़ाइल अधूरी है: यह ऐप का सिर्फ़ एक हिस्सा है। ऐप को फ़ोन में इंस्टॉल करें और “ऐप जोड़ें” से जोड़ें।</string>
+    <string name="obb_card_title">गेम की बड़ी फ़ाइलें कॉपी करें</string>
+    <string name="obb_card_text">कुछ गेम को बड़ी फ़ाइलें चाहिए जो Google Play वर्चुअल स्पेस के अंदर नहीं देता। फ़ोन में गेम खोलें, उसका डाउनलोड पूरा होने दें और एक्सेस की अनुमति दें: Virtual GG फ़ाइलें कॉपी करता है, जिसमें अतिरिक्त जगह लगती है। हो सकता है कि यह हर गेम में काम न करे।\n\nAndroid 11 या नए वर्शन में Android यह फ़ोल्डर सिर्फ़ उन ऐप के लिए खोलता है जिन्हें ऐप इंस्टॉल करने की अनुमति है; Virtual GG इस अनुमति का इस्तेमाल सिर्फ़ फ़ोल्डर पढ़ने के लिए करता है।</string>
+    <string name="obb_allow">एक्सेस दें</string>
+    <string name="obb_allow_desc">गेम की फ़ाइलों का एक्सेस दें। Android के अनुमति अनुरोध खोलता है।</string>
+    <string name="obb_dismiss_desc">अभी नहीं। दूसरा ऐप जोड़ने तक यह सूचना छिपी रहेगी।</string>
+    <string name="obb_copying">%1$s की फ़ाइलें कॉपी हो रही हैं… %2$d%%</string>
+    <string name="obb_done">%1$s की फ़ाइलें वर्चुअल स्पेस में कॉपी हो गईं।</string>
+    <string name="obb_no_space">%1$s की फ़ाइलें कॉपी करने के लिए जगह कम है। फ़ोन में %2$s खाली जगह चाहिए।</string>
+    <string name="obb_failed">%1$s की फ़ाइलें कॉपी नहीं हो सकीं\n%2$s\nआप फिर भी गेम खोल सकते हैं, पर वह ये फ़ाइलें माँग सकता है।</string>
+    <string name="obb_imported">फ़ाइल वर्चुअल स्पेस में %1$s में जोड़ दी गई।</string>
+    <string name="obb_no_game">इस फ़ाइल का गेम वर्चुअल स्पेस में नहीं है (%1$s)। पहले गेम जोड़ें, फिर फ़ाइल दोबारा चुनें।</string>
+    <string name="obb_bad_name">पता नहीं चल सका कि यह .obb फ़ाइल किस गेम की है। मूल नाम वाली फ़ाइल इस्तेमाल करें, जैसे main.12.com.example.game.obb।</string>
 </resources>
