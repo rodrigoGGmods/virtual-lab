@@ -107,3 +107,18 @@
   - À mão, em português: importação de `.lua` + `.txt` + `.png` recusado, copiar caminho, renomear (nome existente, novo, com `.lua` repetido) e exportar pela lista, com o seletor de teste.
   - `testar_motor.sh` precisa do adb sem root: com `adb root`, a checagem de telas internas acusa falha que não existe.
   - **Não testado:** GameGuardian real, celular arm64, seletor real do Android, teclado na tela, fonte 1,5, TalkBack e revisão do hindi.
+- **Virtual GG 0.23.0 em desenvolvimento, emuladores x86_64 (01/01/2027), APK com chave de laboratório.** `testar_motor.sh` com o app de teste, 0.22.0 publicada contra 0.23.0:
+
+  | Android | 0.22.0 | 0.23.0 |
+  |---|---|---|
+  | 9 (28) | nenhum app entra no espaço | PASSED |
+  | 12 (31) | 4 falhas: recusa do sistema derruba o app, AppOps, ordem dos provedores, tela aberta sem o novo pedido | PASSED |
+  | 12L (32) | app de teste não respondeu em uma rodada; causa não investigada | PASSED |
+
+  - OBB (`-e step obb`): no 12, 12L, 13 e 16 a pasta do jogo só abre com "instalar apps desconhecidos" permitido. Cópia PASSED no 9, 12, 12L e 16.
+  - OBB pela tela, Android 12: cartão, pedido de armazenamento, reabertura única do app (o processo antigo não enxergava a pasta) e cópia de 40 MB com o mesmo SHA-256. A tela "instalar apps desconhecidos" não existe nesse emulador; a permissão foi dada por comando.
+  - Cartão "fechou sozinho", Android 12: erro do app e "parou de responder", ambos mostrados.
+  - Jogo de teste com Firebase, AdMob, Play Games e Billing, sem Google Play no espaço, Android 12: abriu. Em outras duas aberturas parou de responder; a thread principal estava livre no registro, compatível com lentidão do emulador, sem prova.
+  - Android 16, WebView dentro do espaço: o app de teste caiu uma vez (SIGTRAP no Chromium). Fora do espaço o sistema do emulador também cai ao abrir a WebView. Não conclusivo; conferir em celular real.
+  - Os emuladores rodam sem aceleração. Uma janela de erro do próprio sistema tira o foco e faz `paste=` falhar: `settings put global hide_error_dialogs 1`.
+  - **Não testado:** Off The Road 2, Warface, Gangstar Vegas, celular arm64, tela de 1,5 de fonte, TalkBack e revisão do hindi.
