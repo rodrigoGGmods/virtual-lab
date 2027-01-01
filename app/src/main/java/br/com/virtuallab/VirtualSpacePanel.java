@@ -244,6 +244,7 @@ final class VirtualSpacePanel extends LinearLayout {
 
     void onResume() {
         if (shownCard == OVERLAY && Settings.canDrawOverlays(activity)) say(G(R.string.overlay_allowed), UiTheme.SUCCESS);
+        if (restartForObb()) return;
         renderCards(true); checkUpdate(); checkGuestExits();
     }
 
@@ -468,8 +469,8 @@ final class VirtualSpacePanel extends LinearLayout {
         worker.execute(() -> {
             try {
                 VirtualSpace.addInstalled(packageName);
-                String problem = copyObb(packageName, label);
-                ui(() -> { offerCardsAgain(); say(problem == null ? G(R.string.added_named, label) : problem, problem == null ? UiTheme.SUCCESS : UiTheme.WARNING); reloadList(); });
+                Runnable copied = copyObb(packageName, label);
+                ui(() -> { offerCardsAgain(); say(G(R.string.added_named, label), UiTheme.SUCCESS); if (copied != null) copied.run(); reloadList(); });
             } catch (Exception error) {
                 ui(() -> { progress.setVisibility(GONE); setBusy(false);
                     if (error instanceof VirtualSpace.KnownLimit) say(G(R.string.add_failed_named, label, message(error)), UiTheme.WARNING); else sayError(G(R.string.add_failed_named, label, message(error)), UiTheme.DANGER, error); });
@@ -498,6 +499,7 @@ final class VirtualSpacePanel extends LinearLayout {
 
     private void sayCopying(String label, int percent) {
         ui(() -> {
+            if (!busy) { setBusy(true); progress.setVisibility(VISIBLE); }
             status.setAccessibilityLiveRegion(percent > 0 ? ACCESSIBILITY_LIVE_REGION_NONE : ACCESSIBILITY_LIVE_REGION_POLITE); // not every percent aloud
             say(percent < 0 ? G(R.string.adding_file) : G(R.string.obb_copying, label, percent), UiTheme.MUTED);
             status.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -513,6 +515,17 @@ final class VirtualSpacePanel extends LinearLayout {
     private boolean onPhone(String packageName) {
         try { activity.getPackageManager().getPackageInfo(packageName, 0); return true; }
         catch (PackageManager.NameNotFoundException e) { return false; }
+    }
+
+    /** The person has just allowed the access: this process still cannot use it, a new one can. Once, never in a loop. */
+    private boolean restartForObb() {
+        if (!ready || busy || !ObbFiles.allowed(activity)) return false;
+        android.content.SharedPreferences prefs = activity.getSharedPreferences("obb", 0);
+        if (ObbFiles.readable(activity)) { if (prefs.contains("restarted")) prefs.edit().remove("restarted").apply(); return false; }
+        if (prefs.getBoolean("restarted", false)) return false;
+        prefs.edit().putBoolean("restarted", true).commit();
+        RestartActivity.restart(activity);
+        return true;
     }
 
     private void showObb() {
@@ -541,20 +554,19 @@ final class VirtualSpacePanel extends LinearLayout {
     }
     private void openSettings(String action) {
         try { activity.startActivity(new Intent(action, Uri.parse("package:" + activity.getPackageName()))); }
-        catch (ActivityNotFoundException | SecurityException error) { say(G(R.string.background_open_failed), UiTheme.WARNING); }
+        catch (ActivityNotFoundException | SecurityException error) { say(G(R.string.obb_open_failed), UiTheme.WARNING); }
     }
 
-    /** On a worker. Copies what the space lacks; a failure never stops the game from being added or opened. Returns what to say, or null. */
-    private String copyObb(String packageName, String label) {
+    /** On a worker. Copies what the space lacks; a failure never stops the game from being added or opened. Returns how to tell the result, to run on the screen after the app was added or opened, or null. */
+    private Runnable copyObb(String packageName, String label) {
         try {
             int copied = ObbFiles.sync(activity.getApplicationContext(), packageName, percent -> sayCopying(label, percent));
-            if (copied > 0) ui(() -> say(G(R.string.obb_done, label), UiTheme.SUCCESS));
-            return null;
+            return copied == 0 ? null : () -> say(G(R.string.obb_done, label), UiTheme.SUCCESS);
         } catch (ObbFiles.NoSpace full) {
-            return G(R.string.obb_no_space, label, android.text.format.Formatter.formatShortFileSize(activity, full.needed));
+            return () -> say(G(R.string.obb_no_space, label, android.text.format.Formatter.formatFileSize(activity, full.needed)), UiTheme.WARNING);
         } catch (java.io.IOException | RuntimeException error) {
             android.util.Log.w("VirtualLab", "OBB of " + packageName + " not copied", error);
-            return G(R.string.obb_failed, label, message(error));
+            return () -> sayError(G(R.string.obb_failed, label, message(error)), UiTheme.WARNING, error);
         }
     }
 
@@ -576,7 +588,7 @@ final class VirtualSpacePanel extends LinearLayout {
                 if (in == null) throw new java.io.IOException(G(R.string.file_unavailable));
                 ObbFiles.importFile(in, name, length, percent -> sayCopying(shown, percent));
                 text = G(R.string.obb_imported, shown); color = UiTheme.SUCCESS;
-            } catch (ObbFiles.NoSpace full) { text = G(R.string.obb_no_space, shown, android.text.format.Formatter.formatShortFileSize(activity, full.needed)); }
+            } catch (ObbFiles.NoSpace full) { text = G(R.string.obb_no_space, shown, android.text.format.Formatter.formatFileSize(activity, full.needed)); }
         }
         final String said = text; final int tone = color;
         ui(() -> { progress.setVisibility(GONE); setBusy(false); say(said, tone); });
@@ -588,15 +600,15 @@ final class VirtualSpacePanel extends LinearLayout {
         button.setEnabled(false); button.setText(R.string.opening);
         worker.execute(() -> {
             try {
-                String problem = copyObb(app.packageName, app.label);
+                Runnable copied = copyObb(app.packageName, app.label);
                 VirtualSpace.launch(app.packageName);
-                ui(() -> { button.setEnabled(true); button.setText(R.string.open); say(problem == null ? "" : problem, problem == null ? UiTheme.MUTED : UiTheme.WARNING); });
+                ui(() -> { progress.setVisibility(GONE); setBusy(false); button.setEnabled(true); button.setText(R.string.open); say("", UiTheme.MUTED); if (copied != null) copied.run(); });
             } catch (VirtualSpace.OriginalMissing missing) {
-                ui(() -> { button.setEnabled(true); button.setText(R.string.open);
+                ui(() -> { progress.setVisibility(GONE); setBusy(false); button.setEnabled(true); button.setText(R.string.open);
                     say(G(R.string.open_original_missing, app.label), UiTheme.WARNING);
                     status.requestRectangleOnScreen(new android.graphics.Rect(0, 0, status.getWidth(), status.getHeight()), false); });
             } catch (Exception error) {
-                ui(() -> { button.setEnabled(true); button.setText(R.string.open);
+                ui(() -> { progress.setVisibility(GONE); setBusy(false); button.setEnabled(true); button.setText(R.string.open);
                     sayError(G(R.string.open_failed, app.label, message(error)), UiTheme.WARNING, error); });
             }
         });

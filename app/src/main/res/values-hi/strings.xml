@@ -278,4 +278,5 @@
     <string name="obb_imported">फ़ाइल वर्चुअल स्पेस में %1$s में जोड़ दी गई।</string>
     <string name="obb_no_game">इस फ़ाइल का गेम वर्चुअल स्पेस में नहीं है (%1$s)। पहले गेम जोड़ें, फिर फ़ाइल दोबारा चुनें।</string>
     <string name="obb_bad_name">पता नहीं चल सका कि यह .obb फ़ाइल किस गेम की है। मूल नाम वाली फ़ाइल इस्तेमाल करें, जैसे main.12.com.example.game.obb।</string>
+    <string name="obb_open_failed">वह स्क्रीन नहीं खुल सकी। फ़ोन की सेटिंग में Virtual GG खोलें और स्टोरेज तथा “अज्ञात ऐप इंस्टॉल करें” की अनुमति दें।</string>
 </resources>

@@ -55,10 +55,15 @@ final class ObbFiles {
     }
     static boolean allowed(Context context) { return storageAllowed(context) && installAllowed(context); }
 
+    /** Allowed is not enough on Android 11+: a process started before that keeps seeing the folder closed. */
+    static boolean readable(Context context) {
+        return allowed(context) && (Build.VERSION.SDK_INT < 30 || phoneFolder("").list() != null);
+    }
+
     /** For the report: files on the phone / in the space. */
     static String describe(Context context, String packageName) {
         String[] phone = phoneFolder(packageName).list(), space = spaceFolder(packageName).list();
-        return (allowed(context) ? "phone " + (phone == null ? 0 : phone.length) : "phone not readable") + ", space " + (space == null ? 0 : space.length);
+        return (readable(context) ? "phone " + (phone == null ? 0 : phone.length) : "phone not readable") + ", space " + (space == null ? 0 : space.length);
     }
 
     /** Files of the phone's game that the space lacks or has in another size. */

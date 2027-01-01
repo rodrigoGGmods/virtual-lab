@@ -278,4 +278,5 @@
     <string name="obb_imported">El archivo se agregó a %1$s en el espacio virtual.</string>
     <string name="obb_no_game">El juego de este archivo no está en el espacio virtual (%1$s). Agrega primero el juego y luego elige el archivo de nuevo.</string>
     <string name="obb_bad_name">No se pudo saber de qué juego es este archivo .obb. Usa el archivo con su nombre original, como main.12.com.example.game.obb.</string>
+    <string name="obb_open_failed">No se pudo abrir esa pantalla. En los ajustes del teléfono, abre Virtual GG y permite el almacenamiento e “Instalar apps desconocidas”.</string>
 </resources>

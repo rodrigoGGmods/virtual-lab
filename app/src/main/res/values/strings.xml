@@ -279,4 +279,5 @@
     <string name="obb_imported">The file was added to %1$s in the virtual space.</string>
     <string name="obb_no_game">The game for this file isn\'t in the virtual space (%1$s). Add the game first, then choose the file again.</string>
     <string name="obb_bad_name">Couldn\'t tell which game this .obb file belongs to. Use the file with its original name, like main.12.com.example.game.obb.</string>
+    <string name="obb_open_failed">Couldn\'t open that screen. In the phone settings, open Virtual GG and allow storage and “Install unknown apps”.</string>
 </resources>
