@@ -114,8 +114,14 @@
   | 9 (28) | nenhum app entra no espaço | PASSED |
   | 12 (31) | 4 falhas: recusa do sistema derruba o app, AppOps, ordem dos provedores, tela aberta sem o novo pedido | PASSED |
   | 12L (32) | app de teste não respondeu em uma rodada; causa não investigada | PASSED |
+  | 13 (33) | app de teste não respondeu na primeira abertura | PASSED 3 de 3 (`f5239a8`) |
+  | 14 (34) | não repetido nesta rodada | **inconclusivo**: em uma rodada só `paste=` falhou, com a janela de erro do sistema do emulador à frente; em outra o app de teste não iniciou em 10 s |
+  | 16 (36) | não repetido nesta rodada | **incompleto**: o app de teste caiu ao abrir a WebView; queda registrada e OBB PASSED |
 
-  - OBB (`-e step obb`): no 12, 12L, 13 e 16 a pasta do jogo só abre com "instalar apps desconhecidos" permitido. Cópia PASSED no 9, 12, 12L e 16.
+  - Os testes do 9, 12 e 12L são anteriores à correção de `f5239a8` (tela pedida enquanto fecha); só o 13 a tem testada.
+  - Regressões no 13 com `f5239a8`: `-e step scripts`, `-e step files` e CatalogChecks (21) PASSED.
+
+  - OBB (`-e step obb`): no 12, 12L, 13 e 16 a pasta do jogo só abre com "instalar apps desconhecidos" permitido. Cópia PASSED no 9, 12, 12L, 13 e 16.
   - OBB pela tela, Android 12: cartão, pedido de armazenamento, reabertura única do app (o processo antigo não enxergava a pasta) e cópia de 40 MB com o mesmo SHA-256. A tela "instalar apps desconhecidos" não existe nesse emulador; a permissão foi dada por comando.
   - Cartão "fechou sozinho", Android 12: erro do app e "parou de responder", ambos mostrados.
   - Jogo de teste com Firebase, AdMob, Play Games e Billing, sem Google Play no espaço, Android 12: abriu. Em outras duas aberturas parou de responder; a thread principal estava livre no registro, compatível com lentidão do emulador, sem prova.
